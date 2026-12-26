@@ -20,12 +20,12 @@ export async function listCustomers(req: AuthRequest, res: Response, next: NextF
       filter.$or = [{ name: regex }, { phone: regex }, { code: regex }, { address: regex }];
     }
 
-    const customers = await Customer.find(filter).sort({ name: 1 }).lean();
-
-    // Attach bill count per customer
-    const billCounts = await Bill.aggregate([
-      { $match: { status: { $ne: 'cancelled' } } },
-      { $group: { _id: '$customerId', count: { $sum: 1 }, lastBillDate: { $max: '$billDate' } } },
+    const [customers, billCounts] = await Promise.all([
+      Customer.find(filter).sort({ name: 1 }).lean(),
+      Bill.aggregate([
+        { $match: { status: { $ne: 'cancelled' } } },
+        { $group: { _id: '$customerId', count: { $sum: 1 }, lastBillDate: { $max: '$billDate' } } },
+      ]),
     ]);
     const countMap = new Map(billCounts.map((b) => [b._id.toString(), b]));
 

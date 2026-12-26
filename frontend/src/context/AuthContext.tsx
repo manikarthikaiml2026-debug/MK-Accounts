@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { authApi } from '../api/authApi';
 import { initializeApiBaseUrl, setUnauthorizedHandler } from '../api/client';
-import { tokenStorage } from '../utils/storage';
+import { customerCache, tokenStorage, userCache } from '../utils/storage';
 import type { AuthUser } from '../types/api';
 import { useSettings } from './SettingsContext';
 
@@ -29,7 +29,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [needsSetup, setNeedsSetup] = useState<boolean | null>(null);
 
   const signOut = useCallback(async () => {
-    await tokenStorage.clear();
+    await Promise.all([tokenStorage.clear(), userCache.clear(), customerCache.clear()]);
     setUser(null);
   }, []);
 
@@ -47,13 +47,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       void signOut();
     });
 
-    // Optimized startup: run independent checks in parallel and don't block UI on public branding fetch
+    // Instant startup: show cached user immediately (<50ms), validate token silently in background
     const bootstrap = async () => {
       try {
         await initializeApiBaseUrl();
-        void loadPublicSettings(); // Non-blocking background refresh
+        const [existingToken, cachedUser] = await Promise.all([
+          tokenStorage.get(),
+          userCache.get(),
+        ]);
 
-        const existingToken = await tokenStorage.get();
+        if (existingToken && cachedUser) {
+          setUser(cachedUser);
+          setNeedsSetup(false);
+          setIsBootstrapping(false); // Unblock UI instantly!
+
+          // Silently verify token & refresh branding/settings in background
+          void authApi
+            .me()
+            .then(({ user: freshUser }) => {
+              setUser(freshUser);
+              return userCache.set(freshUser);
+            })
+            .catch(() => {
+              // 401 handled automatically by axios interceptor
+            });
+          void loadSettings().catch(() => undefined);
+          return;
+        }
 
         if (existingToken) {
           const [meRes] = await Promise.all([
@@ -61,12 +81,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             loadSettings().catch(() => undefined),
           ]);
           setUser(meRes.user);
+          await userCache.set(meRes.user);
           setNeedsSetup(false);
         } else {
+          // Don't block login screen waiting for public settings; check setup status in parallel
+          void loadPublicSettings();
           await refreshAuthStatus();
         }
       } catch {
-        await tokenStorage.clear();
+        await Promise.all([tokenStorage.clear(), userCache.clear()]);
         setUser(null);
         void refreshAuthStatus();
       } finally {
@@ -80,10 +103,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signIn = useCallback(
     async (identifier: string, password: string) => {
       const result = await authApi.login({ identifier, password });
-      await tokenStorage.set(result.token);
+      await Promise.all([tokenStorage.set(result.token), userCache.set(result.user)]);
       setUser(result.user);
       setNeedsSetup(false);
-      void loadSettings().catch(() => undefined); // Don't delay home navigation
+      void loadSettings().catch(() => undefined);
     },
     [loadSettings]
   );
@@ -91,7 +114,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const setupAdmin = useCallback(
     async (payload: { name: string; email?: string; phone?: string; password: string }) => {
       const result = await authApi.setup(payload);
-      await tokenStorage.set(result.token);
+      await Promise.all([tokenStorage.set(result.token), userCache.set(result.user)]);
       setUser(result.user);
       setNeedsSetup(false);
       void loadSettings().catch(() => undefined);

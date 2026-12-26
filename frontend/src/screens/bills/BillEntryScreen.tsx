@@ -18,6 +18,7 @@ import {
   Text,
   TextInput,
 } from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { billsApi } from '../../api/billsApi';
 import { customersApi } from '../../api/customersApi';
@@ -31,6 +32,7 @@ import type { CustomerRecord } from '../../types/api';
 import { makeClientRequestId } from '../../utils/calculation';
 import { toISODateInput } from '../../utils/format';
 import { offlineQueue } from '../../utils/offlineQueue';
+import { customerCache } from '../../utils/storage';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BillEntry'>;
 
@@ -66,7 +68,8 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
   const [errorMsg, setErrorMsg] = useState('');
   const [snackMsg, setSnackMsg] = useState('');
 
-  const [customers, setCustomers] = useState<CustomerRecord[]>([]);
+  const [customers, setCustomers] = useState<CustomerRecord[]>(() => customerCache.getSync());
+  const [customersLoading, setCustomersLoading] = useState(false);
   const [customerPickerVisible, setCustomerPickerVisible] = useState(false);
   const [customerSearch, setCustomerSearch] = useState('');
   const [quickAddVisible, setQuickAddVisible] = useState(false);
@@ -84,14 +87,27 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
   const [rows, setRows] = useState<DraftRow[]>([emptyRow()]);
 
   const loadData = useCallback(async () => {
-    setLoading(true);
     setErrorMsg('');
-    try {
-      const custList = await customersApi.list();
-      setCustomers(custList);
+    const cached = await customerCache.get();
+    if (cached.length > 0) {
+      setCustomers(cached);
+      if (!existingBillId) {
+        // Show New Tuple form instantly while fetching next number + fresh customers in parallel!
+        setLoading(false);
+      }
+    } else {
+      setLoading(true);
+    }
 
+    try {
       if (existingBillId) {
-        const full = await billsApi.getById(existingBillId);
+        const [custList, full] = await Promise.all([
+          customersApi.list(),
+          billsApi.getById(existingBillId),
+        ]);
+        setCustomers(custList);
+        void customerCache.set(custList);
+
         const b = full.bill;
         setBillNumber(b.billNumber);
         setBillDate(toISODateInput(new Date(b.billDate)));
@@ -111,19 +127,27 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
                 particulars: it.particulars,
                 count: it.count || '',
                 boxes: String(it.boxes),
-                boxWeight: it.boxWeight !== undefined && it.boxWeight !== null ? String(it.boxWeight) : '',
+                boxWeight:
+                  it.boxWeight !== undefined && it.boxWeight !== null ? String(it.boxWeight) : '',
                 totalWeight: String(it.totalWeight),
                 isManualTotal: Boolean(it.isManualTotalWeight),
               }))
             : [emptyRow()]
         );
       } else {
-        const nextNum = await billsApi.nextNumber();
+        setCustomersLoading(cached.length === 0);
+        const [custList, nextNum] = await Promise.all([
+          customersApi.list(),
+          billsApi.nextNumber(),
+        ]);
+        setCustomers(custList);
+        void customerCache.set(custList);
         setBillNumber(nextNum);
       }
     } catch (err) {
       setErrorMsg(getApiErrorMessage(err));
     } finally {
+      setCustomersLoading(false);
       setLoading(false);
     }
   }, [existingBillId]);
@@ -162,7 +186,9 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
         name: newCustomerName.trim(),
         phone: newCustomerPhone.trim() || undefined,
       });
-      setCustomers((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+      const updatedList = [...customers, created].sort((a, b) => a.name.localeCompare(b.name));
+      setCustomers(updatedList);
+      void customerCache.set(updatedList);
       setSelectedCustomer(created);
       setNewCustomerName('');
       setNewCustomerPhone('');
@@ -322,18 +348,59 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
             />
           </View>
 
-          <Pressable onPress={() => setCustomerPickerVisible(true)}>
-            <View pointerEvents="none">
-              <TextInput
-                mode="outlined"
-                label="Customer Name (To) *"
-                value={selectedCustomer ? selectedCustomer.name : ''}
-                placeholder="Tap to select or add customer"
-                editable={false}
-                right={<TextInput.Icon icon="chevron-down" />}
-                style={styles.input}
-              />
+          {/* Native reliable dropdown trigger (no flaky disabled TextInput wrapper) */}
+          <Pressable
+            onPress={() => {
+              setCustomerSearch('');
+              setCustomerPickerVisible(true);
+              // Silently refresh customer list if empty
+              if (customers.length === 0) {
+                setCustomersLoading(true);
+                customersApi
+                  .list()
+                  .then((list) => {
+                    setCustomers(list);
+                    void customerCache.set(list);
+                  })
+                  .catch(() => undefined)
+                  .finally(() => setCustomersLoading(false));
+              }
+            }}
+            style={({ pressed }) => [
+              styles.dropdownBtn,
+              {
+                backgroundColor: pressed ? palette.surfaceVariant : palette.surface,
+                borderColor: selectedCustomer ? palette.primary : palette.cardBorder,
+              },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text
+                style={{
+                  fontSize: 11.5,
+                  color: selectedCustomer ? palette.primary : palette.textSecondary,
+                  fontWeight: '700',
+                  marginBottom: 2,
+                }}
+              >
+                Customer Name (To) *
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontSize: 15.5,
+                  fontWeight: selectedCustomer ? '700' : '400',
+                  color: selectedCustomer ? palette.textPrimary : palette.textSecondary,
+                }}
+              >
+                {selectedCustomer ? selectedCustomer.name : 'Tap to select or add customer'}
+              </Text>
             </View>
+            <MaterialCommunityIcons
+              name="chevron-down"
+              size={24}
+              color={palette.primary}
+            />
           </Pressable>
 
           <TextInput
@@ -619,30 +686,49 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
               onChangeText={setCustomerSearch}
               style={{ marginBottom: 10 }}
             />
-            <ScrollView style={{ maxHeight: 260 }}>
-              {filteredCustomers.map((c) => (
-                <Pressable
-                  key={c._id}
-                  onPress={() => {
-                    setSelectedCustomer(c);
-                    setCustomerPickerVisible(false);
-                  }}
-                  style={[
-                    styles.customerRow,
-                    { borderBottomColor: palette.cardBorder },
-                  ]}
-                >
-                  <Text variant="titleSmall" style={{ color: palette.textPrimary }}>
-                    {c.name}
-                  </Text>
-                  <Text variant="bodySmall" style={{ color: palette.textSecondary }}>
-                    {c.phone || 'No mobile'}
-                  </Text>
-                </Pressable>
-              ))}
-              {filteredCustomers.length === 0 ? (
+            <ScrollView style={{ maxHeight: 280 }} keyboardShouldPersistTaps="handled">
+              {customersLoading && filteredCustomers.length === 0 ? (
+                <ActivityIndicator style={{ marginVertical: 18 }} />
+              ) : null}
+              {filteredCustomers.map((c) => {
+                const isSelected = selectedCustomer?._id === c._id;
+                return (
+                  <Pressable
+                    key={c._id}
+                    onPress={() => {
+                      setSelectedCustomer(c);
+                      setCustomerPickerVisible(false);
+                    }}
+                    style={({ pressed }) => [
+                      styles.customerRow,
+                      {
+                        borderBottomColor: palette.cardBorder,
+                        backgroundColor: pressed || isSelected ? palette.infoSoft : 'transparent',
+                        paddingHorizontal: 10,
+                        borderRadius: 8,
+                      },
+                    ]}
+                  >
+                    <View style={styles.rowTwo}>
+                      <Text
+                        variant="titleSmall"
+                        style={{ color: palette.textPrimary, fontWeight: isSelected ? '800' : '600', flex: 1 }}
+                      >
+                        {c.name}
+                      </Text>
+                      {isSelected ? (
+                        <MaterialCommunityIcons name="check-circle" size={18} color={palette.primary} />
+                      ) : null}
+                    </View>
+                    <Text variant="bodySmall" style={{ color: palette.textSecondary }}>
+                      {c.phone || 'No mobile'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+              {!customersLoading && filteredCustomers.length === 0 ? (
                 <Text variant="bodySmall" style={{ color: palette.textSecondary, paddingVertical: 14 }}>
-                  No customers found. Tap "New Customer" below.
+                  No customers found. Tap "+ New Customer" below.
                 </Text>
               ) : null}
             </ScrollView>
@@ -711,6 +797,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   input: { marginBottom: 10 },
+  dropdownBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1.3,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginBottom: 10,
+    minHeight: 58,
+  },
   rowTwo: { flexDirection: 'row', justifyContent: 'space-between' },
   rowThree: { flexDirection: 'row', justifyContent: 'space-between' },
   half: { width: '48.3%' },

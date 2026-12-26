@@ -1,11 +1,14 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
+import type { AuthUser, CustomerRecord } from '../types/api';
 
 const KEYS = {
   authToken: 'accounts_jwt_token',
   themeMode: 'accounts_theme_mode',
   customApiUrl: 'accounts_custom_api_url',
+  cachedUser: 'accounts_cached_user',
+  cachedCustomers: 'accounts_cached_customers',
 };
 
 async function setSecure(key: string, value: string): Promise<void> {
@@ -35,6 +38,48 @@ export const tokenStorage = {
   get: () => getSecure(KEYS.authToken),
   set: (token: string) => setSecure(KEYS.authToken, token),
   clear: () => deleteSecure(KEYS.authToken),
+};
+
+export const userCache = {
+  get: async (): Promise<AuthUser | null> => {
+    const raw = await AsyncStorage.getItem(KEYS.cachedUser);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as AuthUser;
+    } catch {
+      return null;
+    }
+  },
+  set: (user: AuthUser) => AsyncStorage.setItem(KEYS.cachedUser, JSON.stringify(user)),
+  clear: () => AsyncStorage.removeItem(KEYS.cachedUser),
+};
+
+let memCustomers: CustomerRecord[] | null = null;
+
+export const customerCache = {
+  getSync(): CustomerRecord[] {
+    return memCustomers ?? [];
+  },
+  async get(): Promise<CustomerRecord[]> {
+    if (memCustomers) return memCustomers;
+    const raw = await AsyncStorage.getItem(KEYS.cachedCustomers);
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw) as CustomerRecord[];
+      memCustomers = parsed;
+      return parsed;
+    } catch {
+      return [];
+    }
+  },
+  async set(customers: CustomerRecord[]): Promise<void> {
+    memCustomers = customers;
+    await AsyncStorage.setItem(KEYS.cachedCustomers, JSON.stringify(customers));
+  },
+  clear: async () => {
+    memCustomers = null;
+    await AsyncStorage.removeItem(KEYS.cachedCustomers);
+  },
 };
 
 export const themeStorage = {

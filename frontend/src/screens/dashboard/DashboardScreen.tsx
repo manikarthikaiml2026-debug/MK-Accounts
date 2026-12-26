@@ -12,6 +12,8 @@ import { useSettings } from '../../context/SettingsContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import type { RootStackParamList } from '../../navigation/types';
 import { offlineQueue } from '../../utils/offlineQueue';
+import { customersApi } from '../../api/customersApi';
+import { customerCache } from '../../utils/storage';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Dashboard'>;
 
@@ -128,6 +130,11 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
   useFocusEffect(
     useCallback(() => {
       offlineQueue.list().then((items) => setQueuedCount(items.length)).catch(() => {});
+      // Warm up customer cache silently so opening Create New Tuple / Dropdown is instant (0ms)!
+      customersApi
+        .list()
+        .then((list) => customerCache.set(list))
+        .catch(() => {});
     }, [])
   );
 
