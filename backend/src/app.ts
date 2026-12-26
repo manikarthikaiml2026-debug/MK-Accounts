@@ -36,9 +36,10 @@ export function createApp() {
 
   app.use('/api', apiLimiter, routes);
 
-  // Serve built Expo Web app from frontend/dist when present (single-URL client sharing & cloud deploy)
+  // Serve built Expo Web app from frontend/dist when present (single-URL local/Render hosting).
+  // On Vercel, static assets are served by Vercel CDN from frontend/dist directly.
   const webDistDir = path.resolve(__dirname, '../../frontend/dist');
-  if (fs.existsSync(path.join(webDistDir, 'index.html'))) {
+  if (!process.env.VERCEL && fs.existsSync(path.join(webDistDir, 'index.html'))) {
     app.use(express.static(webDistDir));
     app.get(/^(?!\/api).*/, (_req, res) => {
       res.sendFile(path.join(webDistDir, 'index.html'));
