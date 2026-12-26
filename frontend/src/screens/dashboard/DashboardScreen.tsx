@@ -1,11 +1,12 @@
-import React, { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useRef, useState } from 'react';
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, IconButton, Snackbar, Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { FadeSlideIn } from '../../components/FadeSlideIn';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -19,57 +20,98 @@ interface MenuCardProps {
   subtitle: string;
   icon: keyof typeof MaterialCommunityIcons.glyphMap;
   primary?: boolean;
+  delay: number;
   onPress: () => void;
 }
 
-const MenuCard: React.FC<MenuCardProps> = ({ title, subtitle, icon, primary, onPress }) => {
+const MenuCard: React.FC<MenuCardProps> = ({
+  title,
+  subtitle,
+  icon,
+  primary,
+  delay,
+  onPress,
+}) => {
   const { palette } = useAppTheme();
+  const scale = useRef(new Animated.Value(1)).current;
+
+  const animateTo = (toValue: number) => {
+    Animated.spring(scale, {
+      toValue,
+      friction: 6,
+      tension: 180,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  };
 
   return (
-    <Pressable
-      onPress={onPress}
-      android_ripple={{ color: palette.surfaceVariant }}
-      style={({ pressed }) => [
-        styles.menuCard,
-        {
-          backgroundColor: primary ? palette.primary : palette.surface,
-          borderColor: primary ? palette.primaryDark : palette.cardBorder,
-          opacity: pressed ? 0.92 : 1,
-        },
-      ]}
-    >
-      <View
-        style={[
-          styles.iconBox,
-          { backgroundColor: primary ? 'rgba(255,255,255,0.2)' : palette.infoSoft },
-        ]}
-      >
-        <MaterialCommunityIcons
-          name={icon}
-          size={30}
-          color={primary ? '#FFFFFF' : palette.primary}
-        />
-      </View>
-      <View style={styles.menuText}>
-        <Text
-          variant="titleLarge"
-          style={[styles.menuTitle, { color: primary ? '#FFFFFF' : palette.textPrimary }]}
+    <FadeSlideIn delay={delay} offsetY={18}>
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <Pressable
+          onPress={onPress}
+          onPressIn={() => animateTo(0.975)}
+          onPressOut={() => animateTo(1)}
+          android_ripple={{ color: primary ? 'rgba(255,255,255,0.16)' : palette.surfaceVariant }}
+          style={[
+            styles.menuCard,
+            {
+              backgroundColor: primary ? palette.primary : palette.surface,
+              borderColor: primary ? palette.gold : palette.cardBorder,
+              borderWidth: primary ? 1.5 : 1,
+              shadowColor: palette.shadow,
+            },
+          ]}
         >
-          {title}
-        </Text>
-        <Text
-          variant="bodyMedium"
-          style={{ color: primary ? 'rgba(255,255,255,0.88)' : palette.textSecondary, marginTop: 2 }}
-        >
-          {subtitle}
-        </Text>
-      </View>
-      <MaterialCommunityIcons
-        name="chevron-right"
-        size={26}
-        color={primary ? 'rgba(255,255,255,0.9)' : palette.textSecondary}
-      />
-    </Pressable>
+          <View
+            style={[
+              styles.iconBox,
+              {
+                backgroundColor: primary ? 'rgba(197, 155, 59, 0.22)' : palette.goldSoft,
+                borderColor: primary ? 'rgba(227, 197, 114, 0.45)' : 'rgba(197, 155, 59, 0.28)',
+              },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name={icon}
+              size={29}
+              color={primary ? palette.goldLight : palette.gold}
+            />
+          </View>
+          <View style={styles.menuText}>
+            <Text
+              variant="titleLarge"
+              style={[styles.menuTitle, { color: primary ? '#FFFFFF' : palette.textPrimary }]}
+            >
+              {title}
+            </Text>
+            <Text
+              variant="bodyMedium"
+              style={{
+                color: primary ? 'rgba(255,255,255,0.82)' : palette.textSecondary,
+                marginTop: 3,
+                lineHeight: 19.5,
+              }}
+            >
+              {subtitle}
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.arrowCircle,
+              {
+                backgroundColor: primary ? 'rgba(255,255,255,0.12)' : palette.surfaceVariant,
+              },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={22}
+              color={primary ? palette.goldLight : palette.primary}
+            />
+          </View>
+        </Pressable>
+      </Animated.View>
+    </FadeSlideIn>
   );
 };
 
@@ -105,31 +147,40 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: palette.primary }]}>
-      <View style={[styles.header, { backgroundColor: palette.primary }]}>
-        <View style={styles.headerLeft}>
-          <Text variant="headlineMedium" style={styles.headerAppName}>
-            {appName}
-          </Text>
-          <Text variant="bodyMedium" style={styles.headerSubtitle}>
-            {businessName}
-          </Text>
+    <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: palette.primaryDark }]}>
+      {/* Royal Navy Header with Champagne Gold Crest & Trim */}
+      <View style={[styles.header, { backgroundColor: palette.primaryDark }]}>
+        <View style={styles.brandRow}>
+          <View style={[styles.crest, { borderColor: palette.gold }]}>
+            <MaterialCommunityIcons name="crown-outline" size={24} color={palette.goldLight} />
+          </View>
+          <View style={styles.headerLeft}>
+            <Text variant="headlineMedium" style={styles.headerAppName}>
+              {appName}
+            </Text>
+            <Text style={[styles.headerSubtitle, { color: palette.goldLight }]}>
+              {businessName.toUpperCase()}
+            </Text>
+          </View>
         </View>
         <View style={styles.headerActions}>
           <IconButton
             icon={isDark ? 'weather-sunny' : 'weather-night'}
-            iconColor="#FFFFFF"
-            size={24}
+            iconColor={palette.goldLight}
+            size={23}
             onPress={() => void toggleTheme()}
           />
           <IconButton
             icon="logout"
-            iconColor="#FFFFFF"
-            size={24}
+            iconColor="rgba(255,255,255,0.88)"
+            size={22}
             onPress={() => setLogoutDialogVisible(true)}
           />
         </View>
       </View>
+
+      {/* Subtle gold divider strip */}
+      <View style={[styles.goldTrim, { backgroundColor: palette.gold }]} />
 
       <ScrollView
         style={[styles.body, { backgroundColor: palette.background }]}
@@ -157,61 +208,79 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
           </View>
         ) : null}
 
-        <Text variant="titleMedium" style={[styles.heading, { color: palette.textPrimary }]}>
-          What would you like to do?
-        </Text>
+        <FadeSlideIn delay={30} offsetY={10}>
+          <Text variant="labelLarge" style={[styles.eyebrow, { color: palette.gold }]}>
+            QUICK ACCESS
+          </Text>
+          <Text variant="headlineSmall" style={[styles.heading, { color: palette.textPrimary }]}>
+            What would you like to do?
+          </Text>
+        </FadeSlideIn>
 
         <MenuCard
           title="Create New Tuple"
-          subtitle="Enter bill, calculate weight & rate, add expenses and share PDF"
+          subtitle="Enter bill details, calculate weight & rate, add expenses and share PDF"
           icon="file-plus-outline"
           primary
+          delay={90}
           onPress={() => navigation.navigate('BillEntry', {})}
         />
 
         <MenuCard
           title="Bill History"
-          subtitle="Find, view, edit, print or share past bills"
+          subtitle="Search, view, edit, print or share previous bills"
           icon="history"
+          delay={150}
           onPress={() => navigation.navigate('BillHistory')}
         />
 
         <MenuCard
           title="Customer Accounts"
-          subtitle="See each customer's balance, payments & history"
+          subtitle="Check each customer's balance, payments & history"
           icon="account-group-outline"
+          delay={210}
           onPress={() => navigation.navigate('Customers')}
         />
 
         <MenuCard
           title="Expenses"
-          subtitle="Check Ice, Packing Boys, Gumasta, Vehicle & extra costs"
+          subtitle="Track Ice, Packing Boys, Gumasta, Vehicle & extra costs"
           icon="cash-minus"
+          delay={270}
           onPress={() => navigation.navigate('ExpensesOverview')}
         />
 
-        <View
-          style={[
-            styles.guideCard,
-            { backgroundColor: palette.surface, borderColor: palette.cardBorder },
-          ]}
-        >
-          <Text variant="titleSmall" style={{ fontWeight: '700', color: palette.primary, marginBottom: 6 }}>
-            Simple 4-Step Bill Guide
-          </Text>
-          <Text variant="bodySmall" style={[styles.guideStep, { color: palette.textSecondary }]}>
-            1. Fill customer, vehicle & boxes in Create New Tuple
-          </Text>
-          <Text variant="bodySmall" style={[styles.guideStep, { color: palette.textSecondary }]}>
-            2. Enter deduction % (default 5%) & rate per kg
-          </Text>
-          <Text variant="bodySmall" style={[styles.guideStep, { color: palette.textSecondary }]}>
-            3. Add Ice, Packing Boys, Gumasta & Vehicle charges
-          </Text>
-          <Text variant="bodySmall" style={[styles.guideStep, { color: palette.textSecondary }]}>
-            4. Save & share one complete PDF on WhatsApp
-          </Text>
-        </View>
+        <FadeSlideIn delay={340} offsetY={14}>
+          <View
+            style={[
+              styles.guideCard,
+              {
+                backgroundColor: palette.surface,
+                borderColor: palette.cardBorder,
+                borderLeftColor: palette.gold,
+              },
+            ]}
+          >
+            <Text
+              variant="titleSmall"
+              style={{ fontWeight: '800', color: palette.primary, marginBottom: 8, letterSpacing: 0.2 }}
+            >
+              Simple 4-Step Bill Guide
+            </Text>
+            <Text variant="bodySmall" style={[styles.guideStep, { color: palette.textSecondary }]}>
+              1. Fill customer, vehicle & boxes in Create New Tuple
+            </Text>
+            <Text variant="bodySmall" style={[styles.guideStep, { color: palette.textSecondary }]}>
+              2. Enter deduction % (default 5%) & rate per kg
+            </Text>
+            <Text variant="bodySmall" style={[styles.guideStep, { color: palette.textSecondary }]}>
+              3. Add expenses, amount received & optional interest
+            </Text>
+            <Text variant="bodySmall" style={[styles.guideStep, { color: palette.textSecondary }]}>
+              4. Save to ledger & share screenshot or PDF on WhatsApp
+            </Text>
+          </View>
+        </FadeSlideIn>
       </ScrollView>
 
       <ConfirmDialog
@@ -241,49 +310,74 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 18,
+    paddingTop: 12,
+    paddingBottom: 16,
+  },
+  brandRow: { flexDirection: 'row', alignItems: 'center', flex: 1 },
+  crest: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    backgroundColor: 'rgba(197, 155, 59, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 13,
   },
   headerLeft: { flex: 1 },
-  headerAppName: { color: '#FFFFFF', fontWeight: '800', letterSpacing: -0.3 },
-  headerSubtitle: { color: 'rgba(255,255,255,0.88)', marginTop: 2 },
+  headerAppName: { color: '#FFFFFF', fontSize: 25, fontWeight: '800', letterSpacing: -0.4 },
+  headerSubtitle: { fontSize: 11.5, fontWeight: '700', letterSpacing: 1.4, marginTop: 1 },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
-  body: { flex: 1, borderTopLeftRadius: 26, borderTopRightRadius: 26 },
-  scrollContent: { padding: 18, paddingBottom: 34 },
-  heading: { fontWeight: '700', marginBottom: 14, paddingHorizontal: 2 },
+  goldTrim: { height: 2.5, width: '100%', opacity: 0.9 },
+  body: { flex: 1 },
+  scrollContent: { padding: 20, paddingBottom: 38, maxWidth: 680, width: '100%', alignSelf: 'center' },
+  eyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.6, marginBottom: 4 },
+  heading: { fontWeight: '800', fontSize: 22, marginBottom: 18, letterSpacing: -0.3 },
   menuCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 18,
-    borderWidth: 1,
+    borderRadius: 20,
     padding: 18,
     marginBottom: 14,
-    elevation: 2,
+    elevation: 3,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 1,
+    shadowRadius: 14,
   },
   iconBox: {
     width: 56,
     height: 56,
     borderRadius: 16,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 16,
   },
   menuText: { flex: 1 },
-  menuTitle: { fontWeight: '800', letterSpacing: -0.2 },
+  menuTitle: { fontSize: 18.5, fontWeight: '800', letterSpacing: -0.2 },
+  arrowCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8,
+  },
   syncBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginBottom: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 16,
   },
   guideCard: {
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
-    padding: 16,
+    borderLeftWidth: 4,
+    padding: 18,
     marginTop: 8,
   },
-  guideStep: { marginBottom: 4, lineHeight: 20 },
+  guideStep: { marginBottom: 5, fontSize: 13.5, lineHeight: 20 },
 });

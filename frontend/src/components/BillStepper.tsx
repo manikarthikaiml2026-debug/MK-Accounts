@@ -44,13 +44,15 @@ export const BillStepper: React.FC<BillStepperProps> = ({ current, onStepPress }
                       : done
                       ? palette.success
                       : palette.surfaceVariant,
+                    borderColor: active ? palette.gold : 'transparent',
+                    borderWidth: active ? 2 : 0,
                   },
                 ]}
               >
                 <Text
                   style={{
                     color: active || done ? '#FFFFFF' : palette.textSecondary,
-                    fontWeight: '700',
+                    fontWeight: '800',
                     fontSize: 12,
                   }}
                 >
@@ -59,10 +61,11 @@ export const BillStepper: React.FC<BillStepperProps> = ({ current, onStepPress }
               </View>
               <Text
                 style={{
-                  fontSize: 11,
-                  fontWeight: active ? '700' : '500',
+                  fontSize: 11.5,
+                  fontWeight: active ? '800' : '600',
                   color: active ? palette.primary : palette.textSecondary,
-                  marginTop: 3,
+                  marginTop: 4,
+                  letterSpacing: 0.2,
                 }}
               >
                 {item.label}
@@ -72,7 +75,7 @@ export const BillStepper: React.FC<BillStepperProps> = ({ current, onStepPress }
               <View
                 style={[
                   styles.line,
-                  { backgroundColor: done ? palette.success : palette.cardBorder },
+                  { backgroundColor: done ? palette.gold : palette.cardBorder },
                 ]}
               />
             ) : null}
@@ -88,24 +91,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
   },
   stepItem: {
     alignItems: 'center',
-    minWidth: 52,
+    minWidth: 54,
   },
   circle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
   line: {
     flex: 1,
-    height: 2,
-    marginBottom: 14,
+    height: 2.5,
+    marginBottom: 16,
+    borderRadius: 2,
   },
 });

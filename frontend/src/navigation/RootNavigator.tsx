@@ -27,13 +27,27 @@ export const RootNavigator: React.FC = () => {
 
   if (isBootstrapping) {
     return (
-      <View style={[styles.splash, { backgroundColor: palette.primary }]}>
-        <ActivityIndicator size="large" color="#FFFFFF" />
+      <View style={[styles.splash, { backgroundColor: palette.primaryDark }]}>
+        <View
+          style={{
+            width: 68,
+            height: 68,
+            borderRadius: 22,
+            borderWidth: 2,
+            borderColor: palette.gold,
+            backgroundColor: 'rgba(197, 155, 59, 0.16)',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginBottom: 16,
+          }}
+        >
+          <ActivityIndicator size="small" color={palette.goldLight} />
+        </View>
         <Text variant="headlineMedium" style={styles.splashTitle}>
           {appName}
         </Text>
-        <Text variant="bodyMedium" style={styles.splashSubtitle}>
-          {businessName}
+        <Text style={[styles.splashSubtitle, { color: palette.goldLight }]}>
+          {businessName.toUpperCase()}
         </Text>
       </View>
     );
@@ -67,9 +81,9 @@ export const RootNavigator: React.FC = () => {
     <NavigationContainer theme={navTheme}>
       <Stack.Navigator
         screenOptions={{
-          headerStyle: { backgroundColor: palette.primary },
+          headerStyle: { backgroundColor: palette.primaryDark },
           headerTintColor: '#FFFFFF',
-          headerTitleStyle: { fontWeight: '700' },
+          headerTitleStyle: { fontWeight: '800', fontSize: 17, letterSpacing: 0.1 },
           animation: 'slide_from_right',
         }}
       >
@@ -133,6 +147,6 @@ export const RootNavigator: React.FC = () => {
 
 const styles = StyleSheet.create({
   splash: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  splashTitle: { color: '#FFFFFF', fontWeight: '800', marginTop: 18 },
-  splashSubtitle: { color: 'rgba(255,255,255,0.85)', marginTop: 4 },
+  splashTitle: { color: '#FFFFFF', fontSize: 30, fontWeight: '800', letterSpacing: -0.4 },
+  splashSubtitle: { fontSize: 12.5, fontWeight: '800', letterSpacing: 2, marginTop: 4 },
 });

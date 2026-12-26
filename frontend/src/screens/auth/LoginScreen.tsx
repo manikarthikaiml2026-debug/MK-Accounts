@@ -16,6 +16,7 @@ import { useSettings } from '../../context/SettingsContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { getApiErrorMessage } from '../../api/client';
 import { ErrorBanner } from '../../components/ErrorBanner';
+import { FadeSlideIn } from '../../components/FadeSlideIn';
 
 const loginSchema = z.object({
   identifier: z.string().trim().min(3, 'Enter your mobile number or email'),
@@ -89,168 +90,180 @@ export const LoginScreen: React.FC = () => {
 
   return (
     <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: palette.primary }]}
+      style={[styles.container, { backgroundColor: palette.primaryDark }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <View style={styles.brandHeader}>
-          <View style={styles.logoCircle}>
-            <MaterialCommunityIcons name="fish" size={38} color={palette.primary} />
-          </View>
-          <Text variant="headlineLarge" style={styles.appTitle}>
-            {appName}
-          </Text>
-          <Text variant="titleMedium" style={styles.businessName}>
-            {businessName}
-          </Text>
-          <Text variant="bodySmall" style={styles.businessMeta}>
-            {businessAddress}
-          </Text>
-        </View>
+        <View style={styles.innerWrap}>
+          <FadeSlideIn delay={0} offsetY={-12}>
+            <View style={styles.brandHeader}>
+              <View style={[styles.logoCircle, { borderColor: palette.gold }]}>
+                <MaterialCommunityIcons name="crown-outline" size={38} color={palette.goldLight} />
+              </View>
+              <Text variant="headlineLarge" style={styles.appTitle}>
+                {appName}
+              </Text>
+              <Text style={[styles.businessName, { color: palette.goldLight }]}>
+                {businessName.toUpperCase()}
+              </Text>
+              <Text variant="bodySmall" style={styles.businessMeta}>
+                {businessAddress}
+              </Text>
+            </View>
+          </FadeSlideIn>
 
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: palette.surface, borderColor: palette.cardBorder },
-          ]}
-        >
-          <Text variant="titleLarge" style={[styles.cardTitle, { color: palette.textPrimary }]}>
-            {isSetup ? 'Create Owner Account' : 'Sign In'}
-          </Text>
-          <Text variant="bodySmall" style={{ color: palette.textSecondary, marginBottom: 16 }}>
-            {isSetup
-              ? 'Set up your login once to get started.'
-              : 'Enter your mobile number or email to continue.'}
-          </Text>
+          <FadeSlideIn delay={110} offsetY={20}>
+            <View
+              style={[
+                styles.card,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: palette.gold,
+                  shadowColor: '#000000',
+                },
+              ]}
+            >
+              <Text variant="titleLarge" style={[styles.cardTitle, { color: palette.textPrimary }]}>
+                {isSetup ? 'Create Owner Account' : 'Welcome Back'}
+              </Text>
+              <Text variant="bodyMedium" style={{ color: palette.textSecondary, marginBottom: 18 }}>
+                {isSetup
+                  ? 'Set up your owner login once to get started.'
+                  : 'Sign in with your mobile number or email.'}
+              </Text>
 
-          {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
+              {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
 
-          {!isSetup ? (
-            <>
-              <Controller
-                control={loginForm.control}
-                name="identifier"
-                render={({ field: { value, onChange, onBlur }, fieldState: { error } }) => (
-                  <View style={styles.fieldWrap}>
-                    <TextInput
-                      mode="outlined"
-                      label="Mobile Number or Email"
-                      value={value}
-                      onChangeText={onChange}
-                      onBlur={onBlur}
-                      autoCapitalize="none"
-                      left={<TextInput.Icon icon="account-outline" />}
-                      error={!!error}
-                    />
-                    {error ? <HelperText type="error">{error.message}</HelperText> : null}
-                  </View>
-                )}
-              />
-
-              <Controller
-                control={loginForm.control}
-                name="password"
-                render={({ field: { value, onChange, onBlur }, fieldState: { error } }) => (
-                  <View style={styles.fieldWrap}>
-                    <TextInput
-                      mode="outlined"
-                      label="Password"
-                      value={value}
-                      onChangeText={onChange}
-                      onBlur={onBlur}
-                      secureTextEntry={secureEntry}
-                      left={<TextInput.Icon icon="lock-outline" />}
-                      right={
-                        <TextInput.Icon
-                          icon={secureEntry ? 'eye-outline' : 'eye-off-outline'}
-                          onPress={() => setSecureEntry((p) => !p)}
+              {!isSetup ? (
+                <>
+                  <Controller
+                    control={loginForm.control}
+                    name="identifier"
+                    render={({ field: { value, onChange, onBlur }, fieldState: { error } }) => (
+                      <View style={styles.fieldWrap}>
+                        <TextInput
+                          mode="outlined"
+                          label="Mobile Number or Email"
+                          value={value}
+                          onChangeText={onChange}
+                          onBlur={onBlur}
+                          autoCapitalize="none"
+                          left={<TextInput.Icon icon="account-outline" />}
+                          error={!!error}
                         />
-                      }
-                      error={!!error}
-                    />
-                    {error ? <HelperText type="error">{error.message}</HelperText> : null}
-                  </View>
-                )}
-              />
+                        {error ? <HelperText type="error">{error.message}</HelperText> : null}
+                      </View>
+                    )}
+                  />
 
-              <Button
-                mode="contained"
-                loading={submitting}
-                disabled={submitting}
-                onPress={loginForm.handleSubmit(handleLogin)}
-                style={styles.submitBtn}
-                contentStyle={styles.submitBtnContent}
-              >
-                Sign In
-              </Button>
-            </>
-          ) : (
-            <>
-              <Controller
-                control={setupForm.control}
-                name="name"
-                render={({ field: { value, onChange, onBlur }, fieldState: { error } }) => (
-                  <View style={styles.fieldWrap}>
-                    <TextInput
-                      mode="outlined"
-                      label="Your Name"
-                      value={value}
-                      onChangeText={onChange}
-                      onBlur={onBlur}
-                      error={!!error}
-                    />
-                    {error ? <HelperText type="error">{error.message}</HelperText> : null}
-                  </View>
-                )}
-              />
-              <Controller
-                control={setupForm.control}
-                name="phone"
-                render={({ field: { value, onChange, onBlur }, fieldState: { error } }) => (
-                  <View style={styles.fieldWrap}>
-                    <TextInput
-                      mode="outlined"
-                      label="Mobile Number"
-                      value={value}
-                      onChangeText={onChange}
-                      onBlur={onBlur}
-                      keyboardType="phone-pad"
-                      error={!!error}
-                    />
-                    {error ? <HelperText type="error">{error.message}</HelperText> : null}
-                  </View>
-                )}
-              />
-              <Controller
-                control={setupForm.control}
-                name="password"
-                render={({ field: { value, onChange, onBlur }, fieldState: { error } }) => (
-                  <View style={styles.fieldWrap}>
-                    <TextInput
-                      mode="outlined"
-                      label="Create Password"
-                      value={value}
-                      onChangeText={onChange}
-                      onBlur={onBlur}
-                      secureTextEntry={secureEntry}
-                      error={!!error}
-                    />
-                    {error ? <HelperText type="error">{error.message}</HelperText> : null}
-                  </View>
-                )}
-              />
-              <Button
-                mode="contained"
-                loading={submitting}
-                disabled={submitting}
-                onPress={setupForm.handleSubmit(handleSetup)}
-                style={styles.submitBtn}
-                contentStyle={styles.submitBtnContent}
-              >
-                Start Using App
-              </Button>
-            </>
-          )}
+                  <Controller
+                    control={loginForm.control}
+                    name="password"
+                    render={({ field: { value, onChange, onBlur }, fieldState: { error } }) => (
+                      <View style={styles.fieldWrap}>
+                        <TextInput
+                          mode="outlined"
+                          label="Password"
+                          value={value}
+                          onChangeText={onChange}
+                          onBlur={onBlur}
+                          secureTextEntry={secureEntry}
+                          left={<TextInput.Icon icon="lock-outline" />}
+                          right={
+                            <TextInput.Icon
+                              icon={secureEntry ? 'eye-outline' : 'eye-off-outline'}
+                              onPress={() => setSecureEntry((p) => !p)}
+                            />
+                          }
+                          error={!!error}
+                        />
+                        {error ? <HelperText type="error">{error.message}</HelperText> : null}
+                      </View>
+                    )}
+                  />
+
+                  <Button
+                    mode="contained"
+                    loading={submitting}
+                    disabled={submitting}
+                    onPress={loginForm.handleSubmit(handleLogin)}
+                    style={styles.submitBtn}
+                    contentStyle={styles.submitBtnContent}
+                    labelStyle={{ fontSize: 15.5, fontWeight: '800', letterSpacing: 0.3 }}
+                  >
+                    Sign In
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Controller
+                    control={setupForm.control}
+                    name="name"
+                    render={({ field: { value, onChange, onBlur }, fieldState: { error } }) => (
+                      <View style={styles.fieldWrap}>
+                        <TextInput
+                          mode="outlined"
+                          label="Your Name"
+                          value={value}
+                          onChangeText={onChange}
+                          onBlur={onBlur}
+                          error={!!error}
+                        />
+                        {error ? <HelperText type="error">{error.message}</HelperText> : null}
+                      </View>
+                    )}
+                  />
+                  <Controller
+                    control={setupForm.control}
+                    name="phone"
+                    render={({ field: { value, onChange, onBlur }, fieldState: { error } }) => (
+                      <View style={styles.fieldWrap}>
+                        <TextInput
+                          mode="outlined"
+                          label="Mobile Number"
+                          value={value}
+                          onChangeText={onChange}
+                          onBlur={onBlur}
+                          keyboardType="phone-pad"
+                          error={!!error}
+                        />
+                        {error ? <HelperText type="error">{error.message}</HelperText> : null}
+                      </View>
+                    )}
+                  />
+                  <Controller
+                    control={setupForm.control}
+                    name="password"
+                    render={({ field: { value, onChange, onBlur }, fieldState: { error } }) => (
+                      <View style={styles.fieldWrap}>
+                        <TextInput
+                          mode="outlined"
+                          label="Create Password"
+                          value={value}
+                          onChangeText={onChange}
+                          onBlur={onBlur}
+                          secureTextEntry={secureEntry}
+                          error={!!error}
+                        />
+                        {error ? <HelperText type="error">{error.message}</HelperText> : null}
+                      </View>
+                    )}
+                  />
+                  <Button
+                    mode="contained"
+                    loading={submitting}
+                    disabled={submitting}
+                    onPress={setupForm.handleSubmit(handleSetup)}
+                    style={styles.submitBtn}
+                    contentStyle={styles.submitBtnContent}
+                    labelStyle={{ fontSize: 15.5, fontWeight: '800', letterSpacing: 0.3 }}
+                  >
+                    Start Using App
+                  </Button>
+                </>
+              )}
+            </View>
+          </FadeSlideIn>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -260,23 +273,32 @@ export const LoginScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { flexGrow: 1, justifyContent: 'center', padding: 22 },
-  brandHeader: { alignItems: 'center', marginBottom: 24 },
+  innerWrap: { width: '100%', maxWidth: 440, alignSelf: 'center' },
+  brandHeader: { alignItems: 'center', marginBottom: 26 },
   logoCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    width: 78,
+    height: 78,
+    borderRadius: 24,
+    borderWidth: 2,
+    backgroundColor: 'rgba(197, 155, 59, 0.14)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
-    elevation: 4,
+    marginBottom: 14,
   },
-  appTitle: { color: '#FFFFFF', fontWeight: '800', letterSpacing: -0.4 },
-  businessName: { color: 'rgba(255,255,255,0.95)', fontWeight: '600', marginTop: 2 },
-  businessMeta: { color: 'rgba(255,255,255,0.78)', marginTop: 2, textAlign: 'center' },
-  card: { borderRadius: 22, borderWidth: 1, padding: 22, elevation: 4 },
-  cardTitle: { fontWeight: '700', marginBottom: 4 },
+  appTitle: { color: '#FFFFFF', fontSize: 34, fontWeight: '800', letterSpacing: -0.5 },
+  businessName: { fontSize: 13.5, fontWeight: '800', letterSpacing: 2.2, marginTop: 4 },
+  businessMeta: { color: 'rgba(255,255,255,0.72)', marginTop: 4, textAlign: 'center' },
+  card: {
+    borderRadius: 24,
+    borderWidth: 1.2,
+    padding: 24,
+    elevation: 8,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.25,
+    shadowRadius: 24,
+  },
+  cardTitle: { fontSize: 22, fontWeight: '800', marginBottom: 4, letterSpacing: -0.3 },
   fieldWrap: { marginBottom: 10 },
-  submitBtn: { marginTop: 8, borderRadius: 12 },
-  submitBtnContent: { paddingVertical: 6 },
+  submitBtn: { marginTop: 10, borderRadius: 14 },
+  submitBtnContent: { paddingVertical: 8 },
 });

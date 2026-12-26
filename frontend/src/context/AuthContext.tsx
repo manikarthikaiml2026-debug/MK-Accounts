@@ -47,24 +47,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       void signOut();
     });
 
+    // Optimized startup: run independent checks in parallel and don't block UI on public branding fetch
     const bootstrap = async () => {
       try {
         await initializeApiBaseUrl();
-        await loadPublicSettings();
+        void loadPublicSettings(); // Non-blocking background refresh
+
         const existingToken = await tokenStorage.get();
 
         if (existingToken) {
-          const { user: currentUser } = await authApi.me();
-          setUser(currentUser);
+          const [meRes] = await Promise.all([
+            authApi.me(),
+            loadSettings().catch(() => undefined),
+          ]);
+          setUser(meRes.user);
           setNeedsSetup(false);
-          await loadSettings();
         } else {
           await refreshAuthStatus();
         }
       } catch {
         await tokenStorage.clear();
         setUser(null);
-        await refreshAuthStatus();
+        void refreshAuthStatus();
       } finally {
         setIsBootstrapping(false);
       }
@@ -79,7 +83,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await tokenStorage.set(result.token);
       setUser(result.user);
       setNeedsSetup(false);
-      await loadSettings();
+      void loadSettings().catch(() => undefined); // Don't delay home navigation
     },
     [loadSettings]
   );
@@ -90,7 +94,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await tokenStorage.set(result.token);
       setUser(result.user);
       setNeedsSetup(false);
-      await loadSettings();
+      void loadSettings().catch(() => undefined);
     },
     [loadSettings]
   );
