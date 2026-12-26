@@ -1,27 +1,37 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import {
-  ActivityIndicator,
+  Button,
   Chip,
+  Dialog,
   FAB,
   IconButton,
+  Portal,
   Searchbar,
   Snackbar,
   Text,
+  TextInput,
 } from 'react-native-paper';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { billsApi } from '../../api/billsApi';
+import { reportsApi } from '../../api/reportsApi';
 import { getApiErrorMessage } from '../../api/client';
+import { AnimatedLoader } from '../../components/AnimatedLoader';
 import { ErrorBanner } from '../../components/ErrorBanner';
+import { useAuth } from '../../context/AuthContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import type { RootStackParamList } from '../../navigation/types';
 import type { BillRecord } from '../../types/api';
+import { billSessionCache } from '../../utils/billSessionCache';
 import { formatDisplayDate, formatINR } from '../../utils/format';
+import { customerCache } from '../../utils/storage';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BillHistory'>;
 
 export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
+  const { user } = useAuth();
   const { palette } = useAppTheme();
+  const isAdmin = user?.role === 'admin';
   const [search, setSearch] = useState('');
   const [paymentFilter, setPaymentFilter] = useState<string>('');
   const [bills, setBills] = useState<BillRecord[]>([]);
@@ -29,6 +39,9 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [snackMsg, setSnackMsg] = useState('');
+  const [resetVisible, setResetVisible] = useState(false);
+  const [resetConfirmText, setResetConfirmText] = useState('');
+  const [resetting, setResetting] = useState(false);
 
   const load = useCallback(async (q = '', pFilter = '', isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -61,6 +74,25 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
       navigation.navigate('BillEntry', { billId: dup.bill._id });
     } catch (err) {
       setErrorMsg(getApiErrorMessage(err));
+    }
+  };
+
+  const handleResetAllData = async () => {
+    if (resetConfirmText.trim().toUpperCase() !== 'DELETE') return;
+    setResetting(true);
+    setErrorMsg('');
+    try {
+      await reportsApi.resetAllData();
+      billSessionCache.invalidate();
+      await customerCache.clear();
+      setBills([]);
+      setResetConfirmText('');
+      setResetVisible(false);
+      setSnackMsg('All test data cleared! Ready to start fresh at Bill #1.');
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err));
+    } finally {
+      setResetting(false);
     }
   };
 
@@ -99,6 +131,19 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
               {f.label}
             </Chip>
           ))}
+          {isAdmin && bills.length > 0 ? (
+            <Chip
+              icon="delete-sweep-outline"
+              onPress={() => {
+                setResetConfirmText('');
+                setResetVisible(true);
+              }}
+              style={{ backgroundColor: palette.dangerSoft, borderColor: palette.danger, borderWidth: 1 }}
+              textStyle={{ color: palette.danger, fontWeight: '700' }}
+            >
+              Clear All Test Data
+            </Chip>
+          ) : null}
         </ScrollView>
       </View>
 
@@ -109,7 +154,7 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
         }
       >
         {errorMsg ? <ErrorBanner message={errorMsg} onRetry={() => void load(search, paymentFilter)} /> : null}
-        {loading && !refreshing ? <ActivityIndicator style={{ marginVertical: 20 }} /> : null}
+        {loading && !refreshing ? <AnimatedLoader message="Loading bills..." /> : null}
 
         {bills.map((b) => (
           <Pressable
@@ -177,7 +222,41 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
         onPress={() => navigation.navigate('BillEntry', {})}
       />
 
-      <Snackbar visible={!!snackMsg} onDismiss={() => setSnackMsg('')} duration={2500}>
+      <Portal>
+        <Dialog visible={resetVisible} onDismiss={() => setResetVisible(false)}>
+          <Dialog.Title>Delete All Previous Data?</Dialog.Title>
+          <Dialog.Content>
+            <Text variant="bodyMedium" style={{ marginBottom: 10 }}>
+              This permanently deletes all test bills, customers, expenses, payments, and ledger
+              records, and resets bill numbering to #1.
+            </Text>
+            <Text variant="bodySmall" style={{ color: palette.textSecondary, marginBottom: 12 }}>
+              Your owner login and APARNA SEA FOODS settings will stay safe.
+            </Text>
+            <TextInput
+              mode="outlined"
+              label="Type DELETE to confirm"
+              value={resetConfirmText}
+              onChangeText={setResetConfirmText}
+              autoCapitalize="characters"
+            />
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setResetVisible(false)}>Cancel</Button>
+            <Button
+              mode="contained"
+              buttonColor={palette.danger}
+              loading={resetting}
+              disabled={resetting || resetConfirmText.trim().toUpperCase() !== 'DELETE'}
+              onPress={() => void handleResetAllData()}
+            >
+              Delete All
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
+
+      <Snackbar visible={!!snackMsg} onDismiss={() => setSnackMsg('')} duration={2800}>
         {snackMsg}
       </Snackbar>
     </View>

@@ -32,4 +32,12 @@ export const reportsApi = {
     const res = await apiClient.get<ApiResponse<Record<string, unknown>>>('/reports/backup');
     return res.data.data;
   },
+
+  async resetAllData(): Promise<{ message: string; deleted: Record<string, number> }> {
+    const res = await apiClient.post<ApiResponse<{ message: string; deleted: Record<string, number> }>>(
+      '/reports/reset-data',
+      { confirmText: 'DELETE_ALL_DATA' }
+    );
+    return res.data.data;
+  },
 };
