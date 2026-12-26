@@ -11,8 +11,8 @@ import {
   ActivityIndicator,
   Button,
   Chip,
-  Dialog,
   IconButton,
+  Modal,
   Portal,
   Snackbar,
   Text,
@@ -30,8 +30,8 @@ import { useSettings } from '../../context/SettingsContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import type { RootStackParamList } from '../../navigation/types';
 import type { CustomerRecord } from '../../types/api';
-import { makeClientRequestId } from '../../utils/calculation';
-import { toISODateInput } from '../../utils/format';
+import { makeClientRequestId, rupeesToPaise } from '../../utils/calculation';
+import { formatINR, toISODateInput } from '../../utils/format';
 import { offlineQueue } from '../../utils/offlineQueue';
 import { customerCache } from '../../utils/storage';
 
@@ -76,6 +76,7 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
   const [quickAddVisible, setQuickAddVisible] = useState(false);
   const [newCustomerName, setNewCustomerName] = useState('');
   const [newCustomerPhone, setNewCustomerPhone] = useState('');
+  const [newCustomerOpening, setNewCustomerOpening] = useState('');
   const [creatingCustomer, setCreatingCustomer] = useState(false);
 
   const [billNumber, setBillNumber] = useState('');
@@ -183,12 +184,16 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
   const totalWeight = rows.reduce((s, r) => s + (Number(r.totalWeight) || 0), 0);
 
   const handleQuickAddCustomer = async () => {
-    if (!newCustomerName.trim()) return;
+    if (!newCustomerName.trim()) {
+      setErrorMsg('Please enter the customer name.');
+      return;
+    }
     setCreatingCustomer(true);
     try {
       const created = await customersApi.create({
         name: newCustomerName.trim(),
         phone: newCustomerPhone.trim() || undefined,
+        openingBalancePaise: newCustomerOpening.trim() ? rupeesToPaise(newCustomerOpening) : 0,
       });
       const updatedList = [...customers, created].sort((a, b) => a.name.localeCompare(b.name));
       setCustomers(updatedList);
@@ -196,15 +201,24 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
       setSelectedCustomer(created);
       setNewCustomerName('');
       setNewCustomerPhone('');
+      setNewCustomerOpening('');
       setQuickAddVisible(false);
       setCustomerPickerVisible(false);
-      setSnackMsg(`Added customer: ${created.name}`);
+      setSnackMsg(`Selected new customer: ${created.name}`);
     } catch (err) {
       setErrorMsg(getApiErrorMessage(err));
     } finally {
       setCreatingCustomer(false);
     }
   };
+
+  const getInitials = (name: string) =>
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() || '')
+      .join('') || 'C';
 
   const saveBill = async (mode: 'draft' | 'save' | 'continue') => {
     setErrorMsg('');
@@ -669,105 +683,254 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
         </View>
       </ScrollView>
 
-      {/* Customer Picker Dialog */}
+      {/* Redesigned Royal Customer Selector & New Customer Modal */}
       <Portal>
-        <Dialog
+        <Modal
           visible={customerPickerVisible}
-          onDismiss={() => setCustomerPickerVisible(false)}
-          style={{ maxHeight: '78%' }}
+          onDismiss={() => {
+            setQuickAddVisible(false);
+            setCustomerPickerVisible(false);
+          }}
+          contentContainerStyle={[
+            styles.pickerModal,
+            { backgroundColor: palette.surface, borderColor: palette.gold },
+          ]}
         >
-          <Dialog.Title>Select Customer</Dialog.Title>
-          <Dialog.Content>
-            <TextInput
-              mode="outlined"
-              dense
-              placeholder="Search name or mobile..."
-              value={customerSearch}
-              onChangeText={setCustomerSearch}
-              style={{ marginBottom: 10 }}
+          {/* Royal Header */}
+          <View style={[styles.pickerHeader, { backgroundColor: palette.primaryDark }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: palette.goldLight, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.4 }}>
+                {quickAddVisible ? 'NEW ACCOUNT' : 'CHOOSE CUSTOMER'}
+              </Text>
+              <Text style={{ color: '#FFFFFF', fontSize: 19, fontWeight: '800', marginTop: 1 }}>
+                {quickAddVisible ? 'Add New Customer' : 'Select Customer'}
+              </Text>
+            </View>
+            <IconButton
+              icon="close"
+              iconColor="#FFFFFF"
+              size={22}
+              style={{ margin: 0 }}
+              onPress={() => {
+                setQuickAddVisible(false);
+                setCustomerPickerVisible(false);
+              }}
             />
-            <ScrollView style={{ maxHeight: 280 }} keyboardShouldPersistTaps="handled">
-              {customersLoading && filteredCustomers.length === 0 ? (
-                <ActivityIndicator style={{ marginVertical: 18 }} />
-              ) : null}
-              {filteredCustomers.map((c) => {
-                const isSelected = selectedCustomer?._id === c._id;
-                return (
-                  <Pressable
-                    key={c._id}
-                    onPress={() => {
-                      setSelectedCustomer(c);
-                      setCustomerPickerVisible(false);
-                    }}
-                    style={({ pressed }) => [
-                      styles.customerRow,
-                      {
-                        borderBottomColor: palette.cardBorder,
-                        backgroundColor: pressed || isSelected ? palette.infoSoft : 'transparent',
-                        paddingHorizontal: 10,
-                        borderRadius: 8,
-                      },
-                    ]}
-                  >
-                    <View style={styles.rowTwo}>
-                      <Text
-                        variant="titleSmall"
-                        style={{ color: palette.textPrimary, fontWeight: isSelected ? '800' : '600', flex: 1 }}
-                      >
-                        {c.name}
-                      </Text>
-                      {isSelected ? (
-                        <MaterialCommunityIcons name="check-circle" size={18} color={palette.primary} />
-                      ) : null}
-                    </View>
-                    <Text variant="bodySmall" style={{ color: palette.textSecondary }}>
-                      {c.phone || 'No mobile'}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-              {!customersLoading && filteredCustomers.length === 0 ? (
-                <Text variant="bodySmall" style={{ color: palette.textSecondary, paddingVertical: 14 }}>
-                  No customers found. Tap "+ New Customer" below.
-                </Text>
-              ) : null}
-            </ScrollView>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setQuickAddVisible(true)}>+ New Customer</Button>
-            <Button onPress={() => setCustomerPickerVisible(false)}>Close</Button>
-          </Dialog.Actions>
-        </Dialog>
+          </View>
+          <View style={{ height: 2.5, backgroundColor: palette.gold }} />
 
-        <Dialog visible={quickAddVisible} onDismiss={() => setQuickAddVisible(false)}>
-          <Dialog.Title>Add New Customer</Dialog.Title>
-          <Dialog.Content>
-            <TextInput
-              mode="outlined"
-              label="Customer Name *"
-              value={newCustomerName}
-              onChangeText={setNewCustomerName}
-              style={styles.input}
-            />
-            <TextInput
-              mode="outlined"
-              label="Mobile Number"
-              value={newCustomerPhone}
-              onChangeText={setNewCustomerPhone}
-              keyboardType="phone-pad"
-            />
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setQuickAddVisible(false)}>Cancel</Button>
-            <Button
-              mode="contained"
-              loading={creatingCustomer}
-              onPress={() => void handleQuickAddCustomer()}
-            >
-              Add
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
+          {!quickAddVisible ? (
+            <View style={styles.pickerBody}>
+              {/* Prominent New Customer Card */}
+              <Pressable
+                onPress={() => {
+                  setNewCustomerName(customerSearch.trim());
+                  setNewCustomerPhone('');
+                  setNewCustomerOpening('');
+                  setQuickAddVisible(true);
+                }}
+                style={({ pressed }) => [
+                  styles.addCustBanner,
+                  {
+                    backgroundColor: pressed ? palette.surfaceVariant : palette.goldSoft,
+                    borderColor: palette.gold,
+                  },
+                ]}
+              >
+                <View style={[styles.addCustIcon, { backgroundColor: palette.primaryDark }]}>
+                  <MaterialCommunityIcons name="account-plus" size={20} color={palette.goldLight} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontWeight: '800', color: palette.primaryDark, fontSize: 15 }}>
+                    {customerSearch.trim()
+                      ? `Add "${customerSearch.trim()}" as New Customer`
+                      : 'Add New Customer'}
+                  </Text>
+                  <Text style={{ color: palette.textSecondary, fontSize: 12 }}>
+                    Create a separate account & ledger for this fisher
+                  </Text>
+                </View>
+                <MaterialCommunityIcons name="plus-circle" size={22} color={palette.gold} />
+              </Pressable>
+
+              {/* Search Input */}
+              <TextInput
+                mode="outlined"
+                dense
+                placeholder="Search saved customers by name or mobile..."
+                value={customerSearch}
+                onChangeText={setCustomerSearch}
+                left={<TextInput.Icon icon="magnify" />}
+                right={
+                  customerSearch ? (
+                    <TextInput.Icon icon="close" onPress={() => setCustomerSearch('')} />
+                  ) : undefined
+                }
+                style={{ marginBottom: 10 }}
+              />
+
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: '700',
+                  color: palette.textSecondary,
+                  letterSpacing: 0.8,
+                  marginBottom: 8,
+                }}
+              >
+                SAVED CUSTOMERS ({filteredCustomers.length})
+              </Text>
+
+              <ScrollView style={{ maxHeight: 300 }} keyboardShouldPersistTaps="handled">
+                {customersLoading && filteredCustomers.length === 0 ? (
+                  <ActivityIndicator style={{ marginVertical: 20 }} />
+                ) : null}
+
+                {filteredCustomers.map((c) => {
+                  const isSelected = selectedCustomer?._id === c._id;
+                  const balColor =
+                    c.currentBalancePaise > 0
+                      ? palette.danger
+                      : c.currentBalancePaise < 0
+                      ? palette.success
+                      : palette.textSecondary;
+                  return (
+                    <Pressable
+                      key={c._id}
+                      onPress={() => {
+                        setSelectedCustomer(c);
+                        setCustomerPickerVisible(false);
+                      }}
+                      style={({ pressed }) => [
+                        styles.customerCard,
+                        {
+                          backgroundColor: isSelected
+                            ? palette.infoSoft
+                            : pressed
+                            ? palette.surfaceVariant
+                            : palette.background,
+                          borderColor: isSelected ? palette.gold : palette.cardBorder,
+                          borderWidth: isSelected ? 1.5 : 1,
+                        },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.avatarCircle,
+                          {
+                            backgroundColor: isSelected ? palette.primaryDark : '#E1EDF2',
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: isSelected ? palette.goldLight : palette.primary,
+                            fontWeight: '800',
+                            fontSize: 14,
+                          }}
+                        >
+                          {getInitials(c.name)}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1, paddingRight: 8 }}>
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            color: palette.textPrimary,
+                            fontWeight: '800',
+                            fontSize: 15,
+                          }}
+                        >
+                          {c.name}
+                        </Text>
+                        <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 1 }}>
+                          {c.phone || 'No mobile'} · {c.billCount ?? 0} bill(s)
+                        </Text>
+                      </View>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={{ fontSize: 10, color: palette.textSecondary, fontWeight: '600' }}>
+                          {c.currentBalancePaise < 0 ? 'ADVANCE' : 'BALANCE'}
+                        </Text>
+                        <Text style={{ fontSize: 13.5, fontWeight: '800', color: balColor }}>
+                          {formatINR(c.currentBalancePaise)}
+                        </Text>
+                      </View>
+                      {isSelected ? (
+                        <MaterialCommunityIcons
+                          name="check-circle"
+                          size={20}
+                          color={palette.gold}
+                          style={{ marginLeft: 6 }}
+                        />
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+
+                {!customersLoading && filteredCustomers.length === 0 ? (
+                  <View style={styles.emptyBox}>
+                    <MaterialCommunityIcons
+                      name="account-search-outline"
+                      size={32}
+                      color={palette.textSecondary}
+                    />
+                    <Text style={{ color: palette.textSecondary, marginTop: 6, textAlign: 'center' }}>
+                      No saved customer matches "{customerSearch}".{'\n'}Tap the gold box above to add them!
+                    </Text>
+                  </View>
+                ) : null}
+              </ScrollView>
+            </View>
+          ) : (
+            <View style={styles.pickerBody}>
+              <TextInput
+                mode="outlined"
+                label="Customer / Fisher Name *"
+                placeholder="e.g. MK Fishers, Mani Fishers"
+                value={newCustomerName}
+                onChangeText={setNewCustomerName}
+                autoFocus
+                style={styles.input}
+              />
+              <TextInput
+                mode="outlined"
+                label="Mobile Number (Optional)"
+                value={newCustomerPhone}
+                onChangeText={setNewCustomerPhone}
+                keyboardType="phone-pad"
+                style={styles.input}
+              />
+              <TextInput
+                mode="outlined"
+                label="Opening Balance (₹, Optional)"
+                placeholder="0"
+                value={newCustomerOpening}
+                onChangeText={setNewCustomerOpening}
+                keyboardType="decimal-pad"
+                style={styles.input}
+              />
+
+              <View style={[styles.rowTwo, { marginTop: 8 }]}>
+                <Button
+                  mode="outlined"
+                  onPress={() => setQuickAddVisible(false)}
+                  style={{ width: '48%', borderRadius: 12 }}
+                >
+                  Back to List
+                </Button>
+                <Button
+                  mode="contained"
+                  loading={creatingCustomer}
+                  disabled={creatingCustomer}
+                  onPress={() => void handleQuickAddCustomer()}
+                  style={{ width: '48%', borderRadius: 12 }}
+                >
+                  Save & Select
+                </Button>
+              </View>
+            </View>
+          )}
+        </Modal>
       </Portal>
 
       <Snackbar visible={!!snackMsg} onDismiss={() => setSnackMsg('')} duration={2800}>
@@ -858,8 +1021,58 @@ const styles = StyleSheet.create({
   actions: {
     marginTop: 4,
   },
-  customerRow: {
-    paddingVertical: 10,
-    borderBottomWidth: 1,
+  pickerModal: {
+    marginHorizontal: 14,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    overflow: 'hidden',
+    maxWidth: 520,
+    width: '92%',
+    alignSelf: 'center',
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+  },
+  pickerBody: {
+    padding: 16,
+  },
+  addCustBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 14,
+    borderWidth: 1.2,
+    padding: 12,
+    marginBottom: 12,
+  },
+  addCustIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  customerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 8,
+  },
+  avatarCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  emptyBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 24,
   },
 });

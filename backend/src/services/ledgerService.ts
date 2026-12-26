@@ -24,8 +24,63 @@ function dayKey(date: Date): string {
 }
 
 /**
+ * Sorts AccountLedger entries cleanly so that on the same calendar day:
+ *   1. opening balance first
+ *   2. each bill's complete bundle (bill -> its payment -> its interest -> its adjustment)
+ *      in the order bills were created (prevents Bill #1's payment from jumping behind Bill #2!)
+ *   3. any unlinked same-day entries last, chronologically
+ */
+function sortLedgerEntries<
+  T extends {
+    _id: { toString(): string };
+    entryDate: Date;
+    entryType: LedgerEntryType;
+    billId?: Types.ObjectId | null;
+    createdAt: Date;
+  }
+>(rawEntries: T[]): T[] {
+  // Record the earliest timestamp for each bill bundle (preferring the 'bill' entry's createdAt)
+  const billBundleTime = new Map<string, number>();
+  for (const e of rawEntries) {
+    if (!e.billId) continue;
+    const idStr = e.billId.toString();
+    const ts = new Date(e.createdAt).getTime();
+    if (e.entryType === 'bill') {
+      billBundleTime.set(idStr, ts);
+    } else if (!billBundleTime.has(idStr)) {
+      billBundleTime.set(idStr, ts);
+    }
+  }
+
+  return [...rawEntries].sort((a, b) => {
+    const dk = dayKey(a.entryDate).localeCompare(dayKey(b.entryDate));
+    if (dk !== 0) return dk;
+
+    const rankOf = (e: T) => (e.entryType === 'opening' ? 0 : e.billId ? 1 : 2);
+    const rk = rankOf(a) - rankOf(b);
+    if (rk !== 0) return rk;
+
+    if (a.billId && b.billId) {
+      const aBid = a.billId.toString();
+      const bBid = b.billId.toString();
+      if (aBid !== bBid) {
+        const bt = (billBundleTime.get(aBid) ?? 0) - (billBundleTime.get(bBid) ?? 0);
+        if (bt !== 0) return bt;
+        return aBid.localeCompare(bBid);
+      }
+      // Same bill bundle: bill -> payment -> interest -> adjustment
+      const tk = (ENTRY_TYPE_ORDER[a.entryType] ?? 9) - (ENTRY_TYPE_ORDER[b.entryType] ?? 9);
+      if (tk !== 0) return tk;
+    }
+
+    const ck = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    if (ck !== 0) return ck;
+    return a._id.toString().localeCompare(b._id.toString());
+  });
+}
+
+/**
  * Computes running customer balances cleanly from AccountLedger chronological entries.
- * On the same day, orders: opening -> bill -> interest/adjustment -> payment.
  * Always keeps Customer.currentBalancePaise in exact sync with the last ledger entry.
  */
 export async function rebuildCustomerLedger(
@@ -39,16 +94,7 @@ export async function rebuildCustomerLedger(
   }
 
   const rawEntries = await AccountLedger.find({ customerId: cId }).session(session ?? null);
-
-  const entries = rawEntries.sort((a, b) => {
-    const dk = dayKey(a.entryDate).localeCompare(dayKey(b.entryDate));
-    if (dk !== 0) return dk;
-    const tk = (ENTRY_TYPE_ORDER[a.entryType] ?? 9) - (ENTRY_TYPE_ORDER[b.entryType] ?? 9);
-    if (tk !== 0) return tk;
-    const ck = a.createdAt.getTime() - b.createdAt.getTime();
-    if (ck !== 0) return ck;
-    return a._id.toString().localeCompare(b._id.toString());
-  });
+  const entries = sortLedgerEntries(rawEntries);
 
   // Start from customer opening balance (unless an explicit 'opening' entry exists)
   const hasOpeningEntry = entries.some((e) => e.entryType === 'opening' && !e.isReversal);
@@ -181,15 +227,7 @@ export async function getCustomerBalanceBeforeBill(params: {
   }
 
   const rawEntries = await AccountLedger.find({ customerId }).lean();
-  const entries = rawEntries.sort((a, b) => {
-    const dk = dayKey(a.entryDate).localeCompare(dayKey(b.entryDate));
-    if (dk !== 0) return dk;
-    const tk = (ENTRY_TYPE_ORDER[a.entryType] ?? 9) - (ENTRY_TYPE_ORDER[b.entryType] ?? 9);
-    if (tk !== 0) return tk;
-    const ck = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-    if (ck !== 0) return ck;
-    return a._id.toString().localeCompare(b._id.toString());
-  });
+  const entries = sortLedgerEntries(rawEntries);
 
   const hasOpeningEntry = entries.some((e) => e.entryType === 'opening' && !e.isReversal);
   let openingBalancePaise = hasOpeningEntry ? 0 : customer.openingBalancePaise;

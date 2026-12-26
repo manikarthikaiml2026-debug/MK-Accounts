@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import {
-  ActivityIndicator,
   Button,
   Dialog,
   FAB,
@@ -11,28 +10,41 @@ import {
   Text,
   TextInput,
 } from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { customersApi } from '../../api/customersApi';
 import { getApiErrorMessage } from '../../api/client';
+import { AnimatedLoader } from '../../components/AnimatedLoader';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { useAppTheme } from '../../context/ThemeContext';
 import type { RootStackParamList } from '../../navigation/types';
 import type { CustomerRecord } from '../../types/api';
 import { rupeesToPaise } from '../../utils/calculation';
 import { formatINR } from '../../utils/format';
+import { customerCache } from '../../utils/storage';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Customers'>;
 
+function getInitials(name: string): string {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() || '')
+      .join('') || 'C'
+  );
+}
+
 export const CustomersScreen: React.FC<Props> = ({ navigation }) => {
   const { palette } = useAppTheme();
-  const [customers, setCustomers] = useState<CustomerRecord[]>([]);
+  const [customers, setCustomers] = useState<CustomerRecord[]>(() => customerCache.getSync());
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => customerCache.getSync().length === 0);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [snackMsg, setSnackMsg] = useState('');
 
-  // Add Customer Dialog
   const [dialogVisible, setDialogVisible] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -42,11 +54,12 @@ export const CustomersScreen: React.FC<Props> = ({ navigation }) => {
 
   const load = useCallback(async (q = '', isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
-    else setLoading(true);
+    else if (customerCache.getSync().length === 0) setLoading(true);
     setErrorMsg('');
     try {
       const list = await customersApi.list(q);
       setCustomers(list);
+      if (!q.trim()) void customerCache.set(list);
     } catch (err) {
       setErrorMsg(getApiErrorMessage(err));
     } finally {
@@ -56,9 +69,14 @@ export const CustomersScreen: React.FC<Props> = ({ navigation }) => {
   }, []);
 
   useEffect(() => {
-    const t = setTimeout(() => void load(search), 200);
-    return () => clearTimeout(t);
-  }, [search, load]);
+    void load('');
+  }, [load]);
+
+  const filtered = customers.filter((c) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return c.name.toLowerCase().includes(q) || (c.phone || '').includes(q);
+  });
 
   const handleCreate = async () => {
     if (!name.trim()) {
@@ -73,13 +91,15 @@ export const CustomersScreen: React.FC<Props> = ({ navigation }) => {
         address: address.trim() || undefined,
         openingBalancePaise: openingBalance.trim() ? rupeesToPaise(openingBalance) : 0,
       });
+      const updated = [...customers, created].sort((a, b) => a.name.localeCompare(b.name));
+      setCustomers(updated);
+      void customerCache.set(updated);
       setName('');
       setPhone('');
       setAddress('');
       setOpeningBalance('');
       setDialogVisible(false);
       setSnackMsg(`Added ${created.name}`);
-      void load(search);
     } catch (err) {
       setErrorMsg(getApiErrorMessage(err));
     } finally {
@@ -91,78 +111,116 @@ export const CustomersScreen: React.FC<Props> = ({ navigation }) => {
     <View style={[styles.flex, { backgroundColor: palette.background }]}>
       <View style={styles.searchWrap}>
         <Searchbar
-          placeholder="Search customer name or phone..."
+          placeholder="Search fisher name or mobile..."
           value={search}
           onChangeText={setSearch}
-          style={{ backgroundColor: palette.surface }}
+          style={[styles.searchBar, { backgroundColor: palette.surface, borderColor: palette.cardBorder }]}
         />
       </View>
 
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => void load(search, true)} />
+          <RefreshControl refreshing={refreshing} onRefresh={() => void load('', true)} />
         }
       >
-        {errorMsg ? <ErrorBanner message={errorMsg} onRetry={() => void load(search)} /> : null}
-        {loading && !refreshing ? <ActivityIndicator style={{ marginVertical: 20 }} /> : null}
+        {errorMsg ? <ErrorBanner message={errorMsg} onRetry={() => void load('')} /> : null}
+        {loading && !refreshing && customers.length === 0 ? (
+          <AnimatedLoader message="Loading customers..." />
+        ) : null}
 
-        {customers.map((c) => (
-          <Pressable
-            key={c._id}
-            onPress={() =>
-              navigation.navigate('CustomerLedger', {
-                customerId: c._id,
-                customerName: c.name,
-              })
-            }
-            style={[
-              styles.card,
-              { backgroundColor: palette.surface, borderColor: palette.cardBorder },
-            ]}
-          >
-            <View style={{ flex: 1 }}>
-              <Text variant="titleMedium" style={{ fontWeight: '700', color: palette.textPrimary }}>
-                {c.name}
-              </Text>
-              <Text variant="bodySmall" style={{ color: palette.textSecondary, marginTop: 2 }}>
-                {c.phone || 'No mobile'} · {c.billCount ?? 0} bill(s)
-              </Text>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text variant="labelSmall" style={{ color: palette.textSecondary }}>
-                Balance
-              </Text>
-              <Text
-                variant="titleMedium"
-                style={{
-                  fontWeight: '800',
-                  color:
-                    c.currentBalancePaise > 0
-                      ? palette.danger
-                      : c.currentBalancePaise < 0
-                      ? palette.success
-                      : palette.textPrimary,
-                }}
-              >
-                {formatINR(c.currentBalancePaise)}
-              </Text>
-            </View>
-          </Pressable>
-        ))}
+        {filtered.map((c) => {
+          const isAdvance = c.currentBalancePaise < 0;
+          const isDue = c.currentBalancePaise > 0;
+          const balColor = isDue
+            ? palette.danger
+            : isAdvance
+            ? palette.success
+            : palette.textSecondary;
+          const balBg = isDue
+            ? palette.dangerSoft
+            : isAdvance
+            ? palette.successSoft
+            : palette.surfaceVariant;
 
-        {!loading && customers.length === 0 ? (
-          <Text style={{ textAlign: 'center', color: palette.textSecondary, marginTop: 32 }}>
-            No customers yet. Tap + to add your first customer.
-          </Text>
+          return (
+            <Pressable
+              key={c._id}
+              onPress={() =>
+                navigation.navigate('CustomerLedger', {
+                  customerId: c._id,
+                  customerName: c.name,
+                })
+              }
+              style={({ pressed }) => [
+                styles.card,
+                {
+                  backgroundColor: pressed ? palette.surfaceVariant : palette.surface,
+                  borderColor: palette.cardBorder,
+                },
+              ]}
+            >
+              <View style={[styles.avatar, { backgroundColor: palette.primaryDark }]}>
+                <Text style={{ color: palette.goldLight, fontWeight: '800', fontSize: 15 }}>
+                  {getInitials(c.name)}
+                </Text>
+              </View>
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <Text
+                  variant="titleMedium"
+                  numberOfLines={1}
+                  style={{ fontWeight: '800', color: palette.textPrimary }}
+                >
+                  {c.name}
+                </Text>
+                <Text variant="bodySmall" style={{ color: palette.textSecondary, marginTop: 2 }}>
+                  {c.phone || 'No mobile'} · {c.billCount ?? 0} bill(s)
+                </Text>
+              </View>
+              <View style={[styles.balancePill, { backgroundColor: balBg }]}>
+                <Text style={{ fontSize: 9.5, fontWeight: '700', color: balColor, letterSpacing: 0.4 }}>
+                  {isAdvance ? 'ADVANCE' : isDue ? 'DUE' : 'SETTLED'}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={{ fontSize: 14, fontWeight: '800', color: balColor, marginTop: 1 }}
+                >
+                  {formatINR(c.currentBalancePaise)}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        })}
+
+        {!loading && filtered.length === 0 ? (
+          <View style={styles.emptyState}>
+            <MaterialCommunityIcons
+              name="account-group-outline"
+              size={44}
+              color={palette.textSecondary}
+            />
+            <Text style={{ color: palette.textPrimary, fontWeight: '700', marginTop: 10 }}>
+              {search.trim() ? 'No matching customer found' : 'No customers added yet'}
+            </Text>
+            <Text style={{ color: palette.textSecondary, marginTop: 4, textAlign: 'center' }}>
+              Tap the + button below to add MK Fishers, Mani Fishers, or any customer.
+            </Text>
+          </View>
         ) : null}
       </ScrollView>
 
       <FAB
         icon="account-plus"
-        style={[styles.fab, { backgroundColor: palette.primary }]}
-        color="#FFFFFF"
-        onPress={() => setDialogVisible(true)}
+        label="New Customer"
+        style={[styles.fab, { backgroundColor: palette.primaryDark }]}
+        color={palette.goldLight}
+        onPress={() => {
+          setName('');
+          setPhone('');
+          setAddress('');
+          setOpeningBalance('');
+          setDialogVisible(true);
+        }}
       />
 
       <Portal>
@@ -171,7 +229,8 @@ export const CustomersScreen: React.FC<Props> = ({ navigation }) => {
           <Dialog.Content>
             <TextInput
               mode="outlined"
-              label="Customer Name *"
+              label="Customer / Fisher Name *"
+              placeholder="e.g. MK Fishers"
               value={name}
               onChangeText={setName}
               style={styles.input}
@@ -197,13 +256,13 @@ export const CustomersScreen: React.FC<Props> = ({ navigation }) => {
               value={openingBalance}
               onChangeText={setOpeningBalance}
               keyboardType="decimal-pad"
-              placeholder="e.g. 5905073"
+              placeholder="0"
             />
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setDialogVisible(false)}>Cancel</Button>
             <Button mode="contained" loading={saving} onPress={() => void handleCreate()}>
-              Save
+              Save Customer
             </Button>
           </Dialog.Actions>
         </Dialog>
@@ -218,15 +277,38 @@ export const CustomersScreen: React.FC<Props> = ({ navigation }) => {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  searchWrap: { padding: 14, paddingBottom: 6 },
-  content: { padding: 12, paddingTop: 6, paddingBottom: 92, maxWidth: 680, width: '100%', alignSelf: 'center' },
+  searchWrap: { padding: 12, paddingBottom: 6, maxWidth: 680, width: '100%', alignSelf: 'center' },
+  searchBar: { borderWidth: 1, elevation: 1 },
+  content: { padding: 12, paddingTop: 6, paddingBottom: 100, maxWidth: 680, width: '100%', alignSelf: 'center' },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     padding: 14,
     marginBottom: 10,
+    elevation: 2,
+  },
+  avatar: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 13,
+  },
+  balancePill: {
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    alignItems: 'flex-end',
+    minWidth: 88,
+  },
+  emptyState: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 48,
+    paddingHorizontal: 20,
   },
   input: { marginBottom: 10 },
   fab: { position: 'absolute', right: 18, bottom: 22 },
