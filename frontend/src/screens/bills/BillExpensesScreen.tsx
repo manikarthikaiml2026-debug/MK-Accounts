@@ -236,14 +236,11 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
         setAmountReceivedInput('');
       }
 
-      // Refresh customer balance just to confirm server truth if staying on page
-      if (customerId && !proceed) {
-        try {
-          const led = await customersApi.getLedger(customerId);
-          setPreviousBalancePaise(led.summary.closingBalancePaise - finalTransactionPaise + totalReceivedPaise);
-        } catch {
-          // ignore refresh failure
-        }
+      // Refresh exact balance & payments from backend when staying on page
+      if (!proceed) {
+        const refreshed = await billsApi.getById(billId);
+        setPreviousBalancePaise(refreshed.accountSummary.openingBalancePaise);
+        setAlreadyPaidOnBillPaise(refreshed.accountSummary.paymentsReceivedPaise);
       }
 
       if (proceed) {

@@ -10,7 +10,6 @@ import {
   ActivityIndicator,
   Button,
   Chip,
-  SegmentedButtons,
   Snackbar,
   Text,
   TextInput,
@@ -172,7 +171,6 @@ export const BillCalculationScreen: React.FC<Props> = ({ route, navigation }) =>
     }
   };
 
-  const presets = settings?.savedDeductions || [3, 5, 7, 10];
   const savedRates = settings?.savedRates || [525, 475, 350];
 
   if (loading) {
@@ -221,84 +219,6 @@ export const BillCalculationScreen: React.FC<Props> = ({ route, navigation }) =>
             </Text>
           </View>
         ) : null}
-
-        {/* Deduction & Rounding Controls */}
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: palette.surface, borderColor: palette.cardBorder },
-          ]}
-        >
-          <Text variant="titleSmall" style={[styles.sectionTitle, { color: palette.primary }]}>
-            Deduction & Rounding Rules
-          </Text>
-
-          <View style={styles.presetRow}>
-            {presets.map((p) => (
-              <Chip
-                key={p}
-                compact
-                selected={Number(applyAllPct) === p}
-                style={{ marginRight: 6 }}
-                onPress={() => applyDeductionToAll(String(p))}
-              >
-                {p}% All
-              </Chip>
-            ))}
-          </View>
-
-          <View style={styles.rowTwo}>
-            <TextInput
-              mode="outlined"
-              dense
-              label="Apply Deduction % to All"
-              value={applyAllPct}
-              onChangeText={setApplyAllPct}
-              keyboardType="decimal-pad"
-              right={
-                <TextInput.Icon icon="check" onPress={() => applyDeductionToAll(applyAllPct)} />
-              }
-              style={{ width: '58%' }}
-            />
-            <TextInput
-              mode="outlined"
-              dense
-              label="Decimals (0-3)"
-              value={weightPrecision}
-              onChangeText={setWeightPrecision}
-              keyboardType="number-pad"
-              style={{ width: '38%' }}
-            />
-          </View>
-
-          <Text variant="labelMedium" style={[styles.label, { color: palette.textSecondary }]}>
-            Net Weight Rounding
-          </Text>
-          <SegmentedButtons
-            value={weightRounding}
-            onValueChange={(v) => setWeightRounding(v as RoundingMode)}
-            density="small"
-            buttons={[
-              { value: 'round', label: 'Round' },
-              { value: 'ceil', label: 'Up' },
-              { value: 'floor', label: 'Down' },
-            ]}
-          />
-
-          <Text variant="labelMedium" style={[styles.label, { color: palette.textSecondary }]}>
-            Amount Rounding (₹)
-          </Text>
-          <SegmentedButtons
-            value={amountRounding}
-            onValueChange={(v) => setAmountRounding(v as RoundingMode)}
-            density="small"
-            buttons={[
-              { value: 'floor', label: 'Floor' },
-              { value: 'round', label: 'Round' },
-              { value: 'ceil', label: 'Up' },
-            ]}
-          />
-        </View>
 
         {/* Per-Product Calculation Rows */}
         {computedList.map(({ row, preview }, idx) => (

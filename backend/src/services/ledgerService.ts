@@ -10,8 +10,22 @@ import {
 import type { AuthUser } from '../middleware/auth';
 import { AppError } from '../utils/appError';
 
+const ENTRY_TYPE_ORDER: Record<LedgerEntryType, number> = {
+  opening: 0,
+  bill: 1,
+  interest: 2,
+  adjustment: 3,
+  payment: 4,
+  reversal: 5,
+};
+
+function dayKey(date: Date): string {
+  return new Date(date).toISOString().slice(0, 10);
+}
+
 /**
  * Computes running customer balances cleanly from AccountLedger chronological entries.
+ * On the same day, orders: opening -> bill -> interest/adjustment -> payment.
  * Always keeps Customer.currentBalancePaise in exact sync with the last ledger entry.
  */
 export async function rebuildCustomerLedger(
@@ -24,9 +38,17 @@ export async function rebuildCustomerLedger(
     throw new AppError('Customer not found.', 404, 'CUSTOMER_NOT_FOUND');
   }
 
-  const entries = await AccountLedger.find({ customerId: cId })
-    .sort({ entryDate: 1, sequence: 1, createdAt: 1, _id: 1 })
-    .session(session ?? null);
+  const rawEntries = await AccountLedger.find({ customerId: cId }).session(session ?? null);
+
+  const entries = rawEntries.sort((a, b) => {
+    const dk = dayKey(a.entryDate).localeCompare(dayKey(b.entryDate));
+    if (dk !== 0) return dk;
+    const tk = (ENTRY_TYPE_ORDER[a.entryType] ?? 9) - (ENTRY_TYPE_ORDER[b.entryType] ?? 9);
+    if (tk !== 0) return tk;
+    const ck = a.createdAt.getTime() - b.createdAt.getTime();
+    if (ck !== 0) return ck;
+    return a._id.toString().localeCompare(b._id.toString());
+  });
 
   // Start from customer opening balance (unless an explicit 'opening' entry exists)
   const hasOpeningEntry = entries.some((e) => e.entryType === 'opening' && !e.isReversal);
@@ -158,9 +180,16 @@ export async function getCustomerBalanceBeforeBill(params: {
     throw new AppError('Customer not found.', 404, 'CUSTOMER_NOT_FOUND');
   }
 
-  const entries = await AccountLedger.find({ customerId })
-    .sort({ entryDate: 1, sequence: 1, createdAt: 1, _id: 1 })
-    .lean();
+  const rawEntries = await AccountLedger.find({ customerId }).lean();
+  const entries = rawEntries.sort((a, b) => {
+    const dk = dayKey(a.entryDate).localeCompare(dayKey(b.entryDate));
+    if (dk !== 0) return dk;
+    const tk = (ENTRY_TYPE_ORDER[a.entryType] ?? 9) - (ENTRY_TYPE_ORDER[b.entryType] ?? 9);
+    if (tk !== 0) return tk;
+    const ck = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    if (ck !== 0) return ck;
+    return a._id.toString().localeCompare(b._id.toString());
+  });
 
   const hasOpeningEntry = entries.some((e) => e.entryType === 'opening' && !e.isReversal);
   let openingBalancePaise = hasOpeningEntry ? 0 : customer.openingBalancePaise;
@@ -168,34 +197,63 @@ export async function getCustomerBalanceBeforeBill(params: {
   let interestAndAdjustmentsPaise = 0;
   let paymentsReceivedPaise = 0;
 
+  const targetBillIdStr = billId ? billId.toString() : null;
+  const targetDay = dayKey(billDate);
+
   // Locate target bill entry if it already exists in ledger
-  const billIdx = billId
-    ? entries.findIndex((e) => e.billId && e.billId.toString() === billId.toString() && e.entryType === 'bill')
+  const billIdx = targetBillIdStr
+    ? entries.findIndex(
+        (e) => e.billId && e.billId.toString() === targetBillIdStr && e.entryType === 'bill'
+      )
     : -1;
 
   if (billIdx >= 0) {
-    // Everything strictly before this bill's ledger row = Previous Balance
+    // Everything strictly before this bill's ledger row (excluding payments tied to this bill) = Previous Balance
     for (let i = 0; i < billIdx; i++) {
-      openingBalancePaise += entries[i].debitPaise - entries[i].creditPaise;
+      const e = entries[i];
+      if (targetBillIdStr && e.billId && e.billId.toString() === targetBillIdStr) {
+        if (e.entryType === 'payment') {
+          paymentsReceivedPaise += e.creditPaise - e.debitPaise;
+        }
+        continue;
+      }
+      openingBalancePaise += e.debitPaise - e.creditPaise;
     }
+
     billAmountPaise = entries[billIdx].debitPaise - entries[billIdx].creditPaise;
 
-    // Payments & interest/adjustments on the same day or after up to end of that bill date
-    const billDayEnd = new Date(billDate);
-    billDayEnd.setHours(23, 59, 59, 999);
+    // Payments tied to this bill OR on the same day after the bill
     for (let i = billIdx + 1; i < entries.length; i++) {
       const e = entries[i];
-      if (e.entryType === 'payment' && e.entryDate <= billDayEnd) {
+      const linkedToThisBill = Boolean(
+        targetBillIdStr && e.billId && e.billId.toString() === targetBillIdStr
+      );
+      const sameDay = dayKey(e.entryDate) === targetDay;
+
+      if (e.entryType === 'payment' && (linkedToThisBill || sameDay)) {
         paymentsReceivedPaise += e.creditPaise - e.debitPaise;
-      } else if ((e.entryType === 'interest' || e.entryType === 'adjustment') && e.entryDate <= billDayEnd) {
+      } else if ((e.entryType === 'interest' || e.entryType === 'adjustment') && sameDay) {
         interestAndAdjustmentsPaise += e.debitPaise - e.creditPaise;
-      } else {
-        break;
       }
     }
   } else {
-    // Bill not yet posted: current closing balance is the opening balance for this bill
-    openingBalancePaise = customer.currentBalancePaise;
+    // Bill not yet finalized in ledger: separate out any payments already entered for this bill
+    // so they show under "Amount Received" instead of leaking into "Previous Balance"!
+    for (const e of entries) {
+      const linkedToThisBill = Boolean(
+        targetBillIdStr && e.billId && e.billId.toString() === targetBillIdStr
+      );
+      if (e.entryType === 'payment' && linkedToThisBill) {
+        paymentsReceivedPaise += e.creditPaise - e.debitPaise;
+      } else if (dayKey(e.entryDate) <= targetDay) {
+        if ((e.entryType === 'interest' || e.entryType === 'adjustment') && dayKey(e.entryDate) === targetDay) {
+          interestAndAdjustmentsPaise += e.debitPaise - e.creditPaise;
+        } else {
+          openingBalancePaise += e.debitPaise - e.creditPaise;
+        }
+      }
+    }
+
     if (billId) {
       const bill = await Bill.findById(billId).lean();
       if (bill) {
