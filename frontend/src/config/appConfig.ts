@@ -1,10 +1,14 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
+const PRODUCTION_API_URL = 'https://mk-accounts-backend.vercel.app/api';
+
 /**
  * Single source of truth for configurable app defaults.
- * On web, when hosted on a public tunnel/domain (not localhost:8081),
- * automatically call `${window.location.origin}/api` so UI and API share one URL.
+ * - On Web (deployed): automatically uses `${window.location.origin}/api`.
+ * - On Web (local Expo dev port 8081): uses `http://localhost:5000/api`.
+ * - On Android / iOS APK: points straight to the live production Vercel API
+ *   so anyone installing the APK on WhatsApp connects immediately anywhere!
  */
 function resolveDefaultApiUrl(): string {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -16,10 +20,7 @@ function resolveDefaultApiUrl(): string {
     }
     return 'http://localhost:5000/api';
   }
-  if (Platform.OS === 'android') {
-    return 'http://10.0.2.2:5000/api';
-  }
-  return 'http://localhost:5000/api';
+  return PRODUCTION_API_URL;
 }
 
 export const APP_CONFIG = {

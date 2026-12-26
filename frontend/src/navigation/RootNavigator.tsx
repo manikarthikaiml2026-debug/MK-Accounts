@@ -1,6 +1,11 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
+import {
+  NavigationContainer,
+  DarkTheme,
+  DefaultTheme,
+  type LinkingOptions,
+} from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Text } from 'react-native-paper';
 import { useAuth } from '../context/AuthContext';
@@ -20,6 +25,25 @@ import { ExpensesOverviewScreen } from '../screens/expenses/ExpensesOverviewScre
 import type { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+
+// Gives every screen a real browser URL/history entry so Android/browser Back always steps back cleanly!
+const linking: LinkingOptions<RootStackParamList> = {
+  prefixes: ['https://mk-accounts-backend.vercel.app', 'http://localhost:8081'],
+  config: {
+    screens: {
+      Login: 'login',
+      Dashboard: '',
+      BillEntry: 'bill/:billId?',
+      BillCalculation: 'bill/:billId/calc',
+      BillExpenses: 'bill/:billId/expenses',
+      BillSummary: 'bill/:billId/summary',
+      BillHistory: 'history',
+      Customers: 'customers',
+      CustomerLedger: 'customers/:customerId',
+      ExpensesOverview: 'expenses',
+    },
+  },
+};
 
 export const RootNavigator: React.FC = () => {
   const { user, isBootstrapping } = useAuth();
@@ -55,7 +79,7 @@ export const RootNavigator: React.FC = () => {
       };
 
   return (
-    <NavigationContainer theme={navTheme}>
+    <NavigationContainer theme={navTheme} linking={linking}>
       <Stack.Navigator
         screenOptions={{
           headerStyle: { backgroundColor: palette.primaryDark },

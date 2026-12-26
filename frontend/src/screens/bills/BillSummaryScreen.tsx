@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { BackHandler, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import {
   ActivityIndicator,
   Button,
@@ -62,6 +62,16 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Android hardware Back button always returns to Step 3 (Expenses)
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      navigation.navigate('BillExpenses', { billId });
+      return true;
+    });
+    return () => sub.remove();
+  }, [billId, navigation]);
 
   const handleFinalize = async (lock = false) => {
     setBusy(true);

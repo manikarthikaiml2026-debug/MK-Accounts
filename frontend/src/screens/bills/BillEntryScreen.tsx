@@ -273,11 +273,12 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
       const savedId = full.bill._id;
 
       if (mode === 'continue') {
-        navigation.replace('BillCalculation', { billId: savedId });
+        // Use navigate (NOT replace) so mobile Back button cleanly returns to Step 1!
+        navigation.navigate('BillCalculation', { billId: savedId });
       } else {
         setSnackMsg(mode === 'draft' ? 'Draft saved!' : `Bill #${full.bill.billNumber} saved!`);
         if (!existingBillId) {
-          navigation.replace('BillEntry', { billId: savedId });
+          navigation.setParams({ billId: savedId });
         }
       }
     } catch (err) {

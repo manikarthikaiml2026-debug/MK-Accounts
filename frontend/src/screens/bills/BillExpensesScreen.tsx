@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  BackHandler,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -160,6 +161,16 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
   useEffect(() => {
     void loadBill();
   }, [loadBill]);
+
+  // Android hardware Back button always returns to Step 2 (Weight & Rate)
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      navigation.navigate('BillCalculation', { billId });
+      return true;
+    });
+    return () => sub.remove();
+  }, [billId, navigation]);
 
   const recomputePair = (qty: string, rate: string) => {
     const q = Number(qty);
