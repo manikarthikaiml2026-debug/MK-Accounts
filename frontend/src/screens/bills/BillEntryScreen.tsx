@@ -136,13 +136,16 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
             : [emptyRow()]
         );
       } else {
+        const shouldFetchCustomers = !customerCache.isFresh();
         setCustomersLoading(cached.length === 0);
-        const [custList, nextNum] = await Promise.all([
-          customersApi.list(),
+        const [nextNum, custList] = await Promise.all([
           billsApi.nextNumber(),
+          shouldFetchCustomers ? customersApi.list() : Promise.resolve(cached),
         ]);
-        setCustomers(custList);
-        void customerCache.set(custList);
+        if (shouldFetchCustomers) {
+          setCustomers(custList);
+          void customerCache.set(custList);
+        }
         setBillNumber(nextNum);
       }
     } catch (err) {

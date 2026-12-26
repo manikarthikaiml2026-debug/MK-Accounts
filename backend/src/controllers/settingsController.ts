@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { getOrCreateSettings } from '../services/settingsService';
+import { getOrCreateSettings, invalidateSettingsCache } from '../services/settingsService';
 import { logAudit } from '../services/auditService';
 import type { AuthRequest } from '../middleware/auth';
 
@@ -87,6 +87,7 @@ export async function updateSettings(req: AuthRequest, res: Response, next: Next
     }
 
     await settings.save();
+    invalidateSettingsCache();
 
     await logAudit({
       entityType: 'Settings',

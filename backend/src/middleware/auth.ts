@@ -21,6 +21,10 @@ interface JwtPayload {
   role: UserRole;
 }
 
+// Short 60s in-memory cache per warm serverless instance to eliminate a redundant Atlas round-trip on every API call
+const userCacheMap = new Map<string, { user: AuthUser; expiresAt: number }>();
+const USER_CACHE_TTL_MS = 60_000;
+
 export function signToken(userId: string, role: UserRole): string {
   return jwt.sign({ sub: userId, role }, env.JWT_SECRET, {
     expiresIn: env.JWT_EXPIRES_IN as jwt.SignOptions['expiresIn'],
@@ -40,19 +44,31 @@ export async function authenticate(req: AuthRequest, _res: Response, next: NextF
     }
 
     const decoded = jwt.verify(token, env.JWT_SECRET) as JwtPayload;
+    const now = Date.now();
+    const cached = userCacheMap.get(decoded.sub);
+
+    if (cached && cached.expiresAt > now) {
+      req.user = cached.user;
+      next();
+      return;
+    }
+
     const user = await User.findById(decoded.sub).lean();
 
     if (!user || !user.isActive) {
+      userCacheMap.delete(decoded.sub);
       throw new AppError('Account not found or deactivated.', 401, 'AUTH_INVALID');
     }
 
-    req.user = {
+    const authUser: AuthUser = {
       id: user._id.toString(),
       name: user.name,
       email: user.email,
       phone: user.phone,
       role: user.role,
     };
+    userCacheMap.set(decoded.sub, { user: authUser, expiresAt: now + USER_CACHE_TTL_MS });
+    req.user = authUser;
 
     next();
   } catch (err) {

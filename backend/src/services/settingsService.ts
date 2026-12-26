@@ -1,12 +1,24 @@
 import { Settings, type ISettings } from '../models';
 import { env } from '../config/env';
 
+let cachedSettings: ISettings | null = null;
+let cacheExpiresAt = 0;
+const SETTINGS_CACHE_TTL_MS = 60_000;
+
+export function invalidateSettingsCache(): void {
+  cachedSettings = null;
+  cacheExpiresAt = 0;
+}
+
 /**
- * Fetches global settings singleton, creating it with configurable env defaults on first access.
- * Ensures APARNA SEA FOODS / 37AQFPM9201L1ZK branding and defaultExpenseTreatment = 'add'
- * without affecting any transaction records.
+ * Fetches global settings singleton with a 60s in-memory cache per warm serverless instance.
+ * Ensures APARNA SEA FOODS / 37AQFPM9201L1ZK branding and defaultExpenseTreatment = 'add'.
  */
-export async function getOrCreateSettings(): Promise<ISettings> {
+export async function getOrCreateSettings(forceRefresh = false): Promise<ISettings> {
+  if (!forceRefresh && cachedSettings && Date.now() < cacheExpiresAt) {
+    return cachedSettings;
+  }
+
   let settings = await Settings.findOne({ key: 'global' });
   if (!settings) {
     settings = await Settings.create({
@@ -19,6 +31,8 @@ export async function getOrCreateSettings(): Promise<ISettings> {
       contactPhone: env.DEFAULT_CONTACT_PHONE,
       defaultExpenseTreatment: 'add',
     });
+    cachedSettings = settings;
+    cacheExpiresAt = Date.now() + SETTINGS_CACHE_TTL_MS;
     return settings;
   }
 
@@ -41,5 +55,7 @@ export async function getOrCreateSettings(): Promise<ISettings> {
     await settings.save();
   }
 
+  cachedSettings = settings;
+  cacheExpiresAt = Date.now() + SETTINGS_CACHE_TTL_MS;
   return settings;
 }

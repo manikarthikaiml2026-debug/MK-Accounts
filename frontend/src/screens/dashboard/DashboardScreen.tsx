@@ -131,11 +131,13 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
   useFocusEffect(
     useCallback(() => {
       offlineQueue.list().then((items) => setQueuedCount(items.length)).catch(() => {});
-      // Warm up customer cache silently so opening Create New Tuple / Dropdown is instant (0ms)!
-      customersApi
-        .list()
-        .then((list) => customerCache.set(list))
-        .catch(() => {});
+      // Warm up customer cache only when stale (prevents duplicate API requests)
+      if (!customerCache.isFresh()) {
+        customersApi
+          .list()
+          .then((list) => customerCache.set(list))
+          .catch(() => {});
+      }
     }, [])
   );
 

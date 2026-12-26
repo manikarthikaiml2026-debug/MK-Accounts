@@ -55,10 +55,14 @@ export const userCache = {
 };
 
 let memCustomers: CustomerRecord[] | null = null;
+let memCustomersFetchedAt = 0;
 
 export const customerCache = {
   getSync(): CustomerRecord[] {
     return memCustomers ?? [];
+  },
+  isFresh(ttlMs = 30_000): boolean {
+    return memCustomers !== null && Date.now() - memCustomersFetchedAt < ttlMs;
   },
   async get(): Promise<CustomerRecord[]> {
     if (memCustomers) return memCustomers;
@@ -74,10 +78,12 @@ export const customerCache = {
   },
   async set(customers: CustomerRecord[]): Promise<void> {
     memCustomers = customers;
+    memCustomersFetchedAt = Date.now();
     await AsyncStorage.setItem(KEYS.cachedCustomers, JSON.stringify(customers));
   },
   clear: async () => {
     memCustomers = null;
+    memCustomersFetchedAt = 0;
     await AsyncStorage.removeItem(KEYS.cachedCustomers);
   },
 };

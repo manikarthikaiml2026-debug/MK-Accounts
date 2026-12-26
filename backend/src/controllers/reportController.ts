@@ -11,6 +11,7 @@ import {
   Settings,
 } from '../models';
 import { AppError } from '../utils/appError';
+import { invalidateSettingsCache } from '../services/settingsService';
 import type { AuthRequest } from '../middleware/auth';
 import { resolveDateRange } from '../utils/dateRange';
 
@@ -284,6 +285,7 @@ export async function resetBusinessData(req: AuthRequest, res: Response, next: N
     ]);
 
     await Settings.updateOne({ key: 'global' }, { $set: { nextBillSequence: 1 } });
+    invalidateSettingsCache();
 
     res.json({
       success: true,
