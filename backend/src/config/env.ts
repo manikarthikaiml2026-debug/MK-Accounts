@@ -20,12 +20,12 @@ const envSchema = z.object({
   SEED_ADMIN_EMAIL: z.string().email().default('admin@mkfisheries.local'),
   SEED_ADMIN_PHONE: z.string().default('9019411439'),
   SEED_ADMIN_PASSWORD: z.string().min(6).default('ChangeMe@123'),
-  DEFAULT_APP_NAME: z.string().default('Accounts'),
-  DEFAULT_BUSINESS_NAME: z.string().default('M.K. Fisheries'),
-  DEFAULT_BUSINESS_SUBTITLE: z.string().default('Unit of M K Enterprises'),
-  DEFAULT_BUSINESS_ADDRESS: z.string().default('KARWAR - 581 301.'),
-  DEFAULT_GSTIN: z.string().default('29ANOPB3353L1ZO'),
-  DEFAULT_CONTACT_PHONE: z.string().default('9019411439'),
+  DEFAULT_APP_NAME: z.string().default('APARNA SEA FOODS'),
+  DEFAULT_BUSINESS_NAME: z.string().default('APARNA SEA FOODS'),
+  DEFAULT_BUSINESS_SUBTITLE: z.string().default(''),
+  DEFAULT_BUSINESS_ADDRESS: z.string().default(''),
+  DEFAULT_GSTIN: z.string().default('37AQFPM9201L1ZK'),
+  DEFAULT_CONTACT_PHONE: z.string().default(''),
 });
 
 const parsed = envSchema.safeParse(process.env);

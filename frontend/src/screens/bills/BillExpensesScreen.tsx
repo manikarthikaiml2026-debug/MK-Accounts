@@ -67,7 +67,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
   const [additionalInterestInput, setAdditionalInterestInput] = useState('');
   const [interestNote, setInterestNote] = useState('');
   const [expenseTreatment, setExpenseTreatment] = useState<ExpenseTreatment>(
-    settings?.defaultExpenseTreatment || 'add'
+    settings?.defaultExpenseTreatment || 'deduct'
   );
 
   // 4 Fixed Expenses
@@ -103,7 +103,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
       setPreviousBalancePaise(full.accountSummary.openingBalancePaise);
       setAlreadyPaidOnBillPaise(full.accountSummary.paymentsReceivedPaise);
       setExistingInterestPaise(full.accountSummary.interestAndAdjustmentsPaise);
-      setExpenseTreatment(full.bill.expenseTreatment || settings?.defaultExpenseTreatment || 'add');
+      setExpenseTreatment(full.bill.expenseTreatment || settings?.defaultExpenseTreatment || 'deduct');
 
       const exps = full.expenses;
       const ice = exps.find((e) => e.category === 'ice');
@@ -543,26 +543,40 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
             value={expenseTreatment}
             onValueChange={(v) => setExpenseTreatment(v as ExpenseTreatment)}
             buttons={[
-              { value: 'add', label: 'Add (+)' },
               { value: 'deduct', label: 'Deduct (−)' },
+              { value: 'add', label: 'Add (+)' },
               { value: 'separate', label: 'Separate' },
             ]}
           />
         </View>
 
         {/* Summary Card */}
-        <View style={[styles.summaryCard, { backgroundColor: palette.primary }]}>
+        <View style={[styles.summaryCard, { backgroundColor: palette.primary, borderColor: palette.gold, borderWidth: 1.2 }]}>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLbl}>Product Amount</Text>
             <Text style={styles.summaryVal}>{formatINR(productAmountPaise)}</Text>
           </View>
           <View style={styles.summaryRow}>
-            <Text style={styles.summaryLbl}>Total Expenses ({expenseTreatment})</Text>
-            <Text style={styles.summaryVal}>{formatINR(totalExpensesPaise)}</Text>
+            <Text style={styles.summaryLbl}>
+              {expenseTreatment === 'deduct'
+                ? 'Less: Total Expenses'
+                : expenseTreatment === 'add'
+                ? 'Add: Total Expenses'
+                : 'Expenses (Separate)'}
+            </Text>
+            <Text style={[styles.summaryVal, { color: palette.goldLight }]}>
+              {expenseTreatment === 'deduct'
+                ? `−${formatINR(totalExpensesPaise)}`
+                : expenseTreatment === 'add'
+                ? `+${formatINR(totalExpensesPaise)}`
+                : formatINR(totalExpensesPaise)}
+            </Text>
           </View>
           <View style={[styles.summaryRow, styles.summaryGrand]}>
-            <Text style={styles.grandLbl}>Total Transaction Amount</Text>
-            <Text style={styles.grandVal}>{formatINR(finalTransactionPaise)}</Text>
+            <Text style={styles.grandLbl}>Today's Total Amount</Text>
+            <Text style={[styles.grandVal, { color: palette.goldLight }]}>
+              {formatINR(finalTransactionPaise)}
+            </Text>
           </View>
         </View>
 
@@ -753,7 +767,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  content: { padding: 14, paddingBottom: 32 },
+  content: { padding: 12, paddingBottom: 36, maxWidth: 680, width: '100%', alignSelf: 'center' },
   card: {
     borderRadius: 16,
     borderWidth: 1,

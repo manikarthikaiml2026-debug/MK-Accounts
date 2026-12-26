@@ -158,7 +158,7 @@ export const ExpensesOverviewScreen: React.FC<Props> = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  content: { padding: 14, paddingBottom: 32 },
+  content: { padding: 12, paddingBottom: 36, maxWidth: 680, width: '100%', alignSelf: 'center' },
   hero: { borderRadius: 18, padding: 18, marginVertical: 10 },
   card: { borderRadius: 16, borderWidth: 1, padding: 14, marginBottom: 14 },
   sectionTitle: { fontWeight: '700', marginBottom: 10 },

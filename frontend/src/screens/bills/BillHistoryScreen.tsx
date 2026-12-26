@@ -187,7 +187,7 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   topControls: { padding: 14, paddingBottom: 6 },
-  content: { padding: 14, paddingTop: 6, paddingBottom: 90 },
+  content: { padding: 12, paddingTop: 6, paddingBottom: 92, maxWidth: 680, width: '100%', alignSelf: 'center' },
   card: {
     borderRadius: 14,
     borderWidth: 1,

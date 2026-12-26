@@ -147,32 +147,45 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
       <ScrollView contentContainerStyle={styles.content}>
         {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
 
-        {/* Status Header */}
-        <View style={[styles.banner, { backgroundColor: palette.primary }]}>
+        {/* Royal Status Header */}
+        <View
+          style={[
+            styles.banner,
+            { backgroundColor: palette.primaryDark, borderColor: palette.gold, borderWidth: 1.5 },
+          ]}
+        >
           <View style={styles.rowBetween}>
-            <View>
-              <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12 }}>
-                {business.businessName}
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <Text style={{ color: palette.goldLight, fontSize: 11.5, fontWeight: '800', letterSpacing: 1 }}>
+                {business.businessName.toUpperCase()}
               </Text>
-              <Text variant="headlineSmall" style={{ color: '#FFFFFF', fontWeight: '800' }}>
+              <Text variant="headlineSmall" style={{ color: '#FFFFFF', fontWeight: '800', marginTop: 2 }}>
                 Bill #{bill.billNumber}
               </Text>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
-              <Chip compact style={{ backgroundColor: 'rgba(255,255,255,0.2)' }} textStyle={{ color: '#FFF', fontWeight: '700' }}>
+              <Chip
+                compact
+                style={{ backgroundColor: 'rgba(197, 155, 59, 0.22)' }}
+                textStyle={{ color: palette.goldLight, fontWeight: '800', fontSize: 10.5 }}
+              >
                 {bill.status.replace('_', ' ').toUpperCase()}
               </Chip>
               {bill.isLocked ? (
-                <Text style={{ color: '#FDE68A', fontSize: 11, fontWeight: '700', marginTop: 4 }}>
-                  🔒 LOCKED
+                <Text style={{ color: palette.goldLight, fontSize: 11, fontWeight: '700', marginTop: 4 }}>
+                  LOCKED
                 </Text>
               ) : null}
             </View>
           </View>
-          <Text style={{ color: '#FFFFFF', fontSize: 24, fontWeight: '800', marginTop: 8 }}>
+          <Text
+            adjustsFontSizeToFit
+            numberOfLines={1}
+            style={{ color: palette.goldLight, fontSize: 27, fontWeight: '800', marginTop: 10 }}
+          >
             {formatINR(bill.finalTransactionAmountPaise)}
           </Text>
-          <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12 }}>
+          <Text style={{ color: 'rgba(255,255,255,0.82)', fontSize: 12.5, marginTop: 2 }}>
             {formatDisplayDate(bill.billDate)} · {bill.customerNameSnapshot} · {bill.vehicleNumber}
           </Text>
         </View>
@@ -288,13 +301,32 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
         {/* E. Financial & Account Summary */}
         <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.cardBorder }]}>
           <Text variant="titleSmall" style={[styles.sectionTitle, { color: palette.primary }]}>
-            E. Financial & Account Summary
+            E. Bill Total & Account Balance
           </Text>
           <KV label="Product Amount" value={formatINR(bill.productAmountPaise)} />
-          <KV label="Expenses" value={formatINR(bill.totalExpensesPaise)} />
-          <KV label="Final Transaction Amount" value={formatINR(bill.finalTransactionAmountPaise)} bold />
+          <KV
+            label={
+              bill.expenseTreatment === 'deduct'
+                ? 'Less: Total Expenses'
+                : bill.expenseTreatment === 'add'
+                ? 'Add: Total Expenses'
+                : 'Expenses (Separate)'
+            }
+            value={
+              bill.expenseTreatment === 'deduct'
+                ? `−${formatINR(bill.totalExpensesPaise)}`
+                : bill.expenseTreatment === 'add'
+                ? `+${formatINR(bill.totalExpensesPaise)}`
+                : formatINR(bill.totalExpensesPaise)
+            }
+            color={bill.expenseTreatment === 'deduct' ? palette.warning : palette.textPrimary}
+          />
+          <KV
+            label="Today's Total Amount"
+            value={formatINR(accountSummary.billAmountPaise || bill.finalTransactionAmountPaise)}
+            bold
+          />
           <Divider style={{ marginVertical: 8 }} />
-          <KV label="Today's Total Amount" value={formatINR(accountSummary.billAmountPaise || bill.finalTransactionAmountPaise)} />
           <KV label="Previous Balance (O.B)" value={formatINR(accountSummary.openingBalancePaise)} />
           <KV
             label="Total Balance"
@@ -437,14 +469,21 @@ const KV: React.FC<{ label: string; value: string; bold?: boolean; color?: strin
   const { palette } = useAppTheme();
   return (
     <View style={styles.kvRow}>
-      <Text variant="bodyMedium" style={{ color: palette.textSecondary }}>
+      <Text
+        variant="bodyMedium"
+        numberOfLines={2}
+        style={{ color: palette.textSecondary, flex: 1, paddingRight: 10 }}
+      >
         {label}
       </Text>
       <Text
         variant="bodyMedium"
+        numberOfLines={1}
+        adjustsFontSizeToFit
         style={{
           color: color || palette.textPrimary,
           fontWeight: bold ? '800' : '600',
+          flexShrink: 0,
         }}
       >
         {value}
@@ -456,7 +495,7 @@ const KV: React.FC<{ label: string; value: string; bold?: boolean; color?: strin
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
-  content: { padding: 14, paddingBottom: 36 },
+  content: { padding: 14, paddingBottom: 40, maxWidth: 680, width: '100%', alignSelf: 'center' },
   banner: { borderRadius: 18, padding: 16, marginBottom: 12 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   editRow: {

@@ -1,11 +1,10 @@
 import type { ExpoConfig } from 'expo/config';
 
 /**
- * Temporary app name is configurable via EXPO_PUBLIC_APP_NAME or default here.
- * Update one value here (and in backend Settings) to rename the entire app.
+ * Configurable app name & branding for APARNA SEA FOODS.
  */
-const APP_NAME = process.env.EXPO_PUBLIC_APP_NAME || 'Accounts';
-const APP_SLUG = APP_NAME.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+const APP_NAME = process.env.EXPO_PUBLIC_APP_NAME || 'APARNA SEA FOODS';
+const APP_SLUG = 'aparna-sea-foods';
 
 const config: ExpoConfig = {
   name: APP_NAME,
@@ -20,20 +19,21 @@ const config: ExpoConfig = {
     output: 'single',
   },
   android: {
-    package: 'com.mkfisheries.accounts',
+    package: 'com.aparnaseafoods.accounts',
     versionCode: 1,
     adaptiveIcon: {
-      backgroundColor: '#0F4C81',
+      backgroundColor: '#0A2540',
     },
   },
   ios: {
     supportsTablet: true,
-    bundleIdentifier: 'com.mkfisheries.accounts',
+    bundleIdentifier: 'com.aparnaseafoods.accounts',
   },
   plugins: ['expo-secure-store'],
   extra: {
     appName: APP_NAME,
-    businessName: 'M.K. Fisheries',
+    businessName: 'APARNA SEA FOODS',
+    gstin: '37AQFPM9201L1ZK',
   },
 };
 

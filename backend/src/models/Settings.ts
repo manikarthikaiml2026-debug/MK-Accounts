@@ -31,12 +31,12 @@ export interface ISettings extends Document {
 const settingsSchema = new Schema<ISettings>(
   {
     key: { type: String, enum: ['global'], default: 'global', unique: true, required: true },
-    appName: { type: String, default: 'Accounts', trim: true, maxlength: 50 },
-    businessName: { type: String, default: 'M.K. Fisheries', trim: true, maxlength: 120 },
-    businessSubtitle: { type: String, default: 'Unit of M K Enterprises', trim: true, maxlength: 120 },
-    businessAddress: { type: String, default: 'KARWAR - 581 301.', trim: true, maxlength: 200 },
-    gstin: { type: String, default: '29ANOPB3353L1ZO', trim: true, uppercase: true, maxlength: 25 },
-    contactPhone: { type: String, default: '9019411439', trim: true, maxlength: 20 },
+    appName: { type: String, default: 'APARNA SEA FOODS', trim: true, maxlength: 50 },
+    businessName: { type: String, default: 'APARNA SEA FOODS', trim: true, maxlength: 120 },
+    businessSubtitle: { type: String, default: '', trim: true, maxlength: 120 },
+    businessAddress: { type: String, default: '', trim: true, maxlength: 200 },
+    gstin: { type: String, default: '37AQFPM9201L1ZK', trim: true, uppercase: true, maxlength: 25 },
+    contactPhone: { type: String, default: '', trim: true, maxlength: 20 },
     defaultDeductionPercent: { type: Number, default: 5, min: 0, max: 100 },
     weightPrecision: { type: Number, default: 1, min: 0, max: 3 },
     weightRoundingMode: { type: String, enum: ['round', 'ceil', 'floor', 'none'], default: 'round' },
@@ -44,7 +44,7 @@ const settingsSchema = new Schema<ISettings>(
     defaultExpenseTreatment: {
       type: String,
       enum: ['add', 'deduct', 'separate'],
-      default: 'add',
+      default: 'deduct',
     },
     billNumberPrefix: { type: String, default: '', trim: true, maxlength: 15 },
     nextBillSequence: { type: Number, default: 1, min: 1 },

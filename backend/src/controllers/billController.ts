@@ -647,6 +647,11 @@ export async function saveExpenses(req: AuthRequest, res: Response, next: NextFu
     }
 
     const totalExpensesPaise = normalized.reduce((s, e) => s + e.amountPaise, 0);
+    // Re-sync productAmountPaise from Calculation if present so totals can never drift
+    const existingCalc = await Calculation.findOne({ billId: bill._id }).lean();
+    if (existingCalc) {
+      bill.productAmountPaise = existingCalc.totalProductAmountPaise;
+    }
     bill.totalExpensesPaise = totalExpensesPaise;
     bill.expenseTreatment = expenseTreatment;
     bill.finalTransactionAmountPaise = recomputeFinalAmount(
@@ -712,6 +717,13 @@ export async function finalizeBill(req: AuthRequest, res: Response, next: NextFu
     }
 
     await runWithOptionalTransaction(async (session) => {
+      // Always recompute product amount, expenses, and final total from authoritative collections
+      const [expList] = await Promise.all([
+        Expense.find({ billId: bill._id }).session(session ?? null).lean(),
+      ]);
+      const authoritativeExpensesPaise = expList.reduce((s, e) => s + e.amountPaise, 0);
+      bill.productAmountPaise = calc.totalProductAmountPaise;
+      bill.totalExpensesPaise = authoritativeExpensesPaise;
       bill.finalTransactionAmountPaise = recomputeFinalAmount(
         bill.productAmountPaise,
         bill.totalExpensesPaise,

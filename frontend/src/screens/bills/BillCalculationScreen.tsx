@@ -388,7 +388,7 @@ export const BillCalculationScreen: React.FC<Props> = ({ route, navigation }) =>
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  content: { padding: 14, paddingBottom: 32 },
+  content: { padding: 12, paddingBottom: 36, maxWidth: 680, width: '100%', alignSelf: 'center' },
   metaCard: {
     borderRadius: 12,
     borderWidth: 1,

@@ -2,7 +2,7 @@ import * as FileSystem from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Linking, Platform } from 'react-native';
-import type { FullTransactionPayload, ReportSummaryResponse } from '../types/api';
+import type { ExpenseTreatment, FullTransactionPayload, ReportSummaryResponse } from '../types/api';
 import { formatDisplayDate, formatINR } from './format';
 
 function escapeHtml(text: unknown): string {
@@ -13,16 +13,21 @@ function escapeHtml(text: unknown): string {
     .replace(/"/g, '&quot;');
 }
 
-function treatmentLabel(t: string): string {
-  if (t === 'add') return 'Added to Product Amount';
-  if (t === 'deduct') return 'Deducted from Product Amount';
-  return 'Shown Separately (Not Added)';
+function expenseFormulaLabel(t: ExpenseTreatment): string {
+  if (t === 'deduct') return 'Less: Total Expenses (Deducted)';
+  if (t === 'add') return 'Add: Total Expenses (Added)';
+  return 'Total Expenses (Shown Separately)';
+}
+
+function expenseSignedAmount(paise: number, t: ExpenseTreatment): string {
+  if (t === 'deduct') return `−${formatINR(paise)}`;
+  if (t === 'add') return `+${formatINR(paise)}`;
+  return formatINR(paise);
 }
 
 /**
- * Generates a single complete A4 business PDF containing ALL 6 sections:
- * 1. Bill Details, 2. Particulars, 3. Weight & Amount Calculation,
- * 4. Expense Breakdown, 5. Financial Summary, 6. Account Details
+ * Generates a royal, executive-grade A4 business statement HTML for APARNA SEA FOODS.
+ * All 6 sections clearly structured with explicit expense deduction/addition breakdown.
  */
 export function buildCompleteTransactionHTML(data: FullTransactionPayload): string {
   const { bill, items, calculation, expenses, accountSummary, business } = data;
@@ -34,16 +39,20 @@ export function buildCompleteTransactionHTML(data: FullTransactionPayload): stri
     minute: '2-digit',
   });
 
+  const todayAmt = accountSummary.billAmountPaise || bill.finalTransactionAmountPaise;
+  const totalBalance = accountSummary.openingBalancePaise + todayAmt;
+  const remainingBalance = totalBalance - accountSummary.paymentsReceivedPaise;
+
   const itemRowsHtml = items
     .map(
       (it) => `
       <tr>
-        <td class="center">${it.serialNumber}</td>
-        <td>${escapeHtml(it.particulars)}</td>
-        <td class="center">${escapeHtml(it.count || '-')}</td>
+        <td class="center muted">${it.serialNumber}</td>
+        <td class="bold">${escapeHtml(it.particulars)}</td>
+        <td class="center">${escapeHtml(it.count || '—')}</td>
         <td class="right">${it.boxes}</td>
-        <td class="right">${it.boxWeight !== undefined && it.boxWeight !== null ? it.boxWeight.toFixed(1) : '-'}</td>
-        <td class="right bold">${it.totalWeight.toFixed(1)}</td>
+        <td class="right">${it.boxWeight !== undefined && it.boxWeight !== null ? it.boxWeight.toFixed(1) : '—'}</td>
+        <td class="right bold">${it.totalWeight.toFixed(1)} kg</td>
       </tr>`
     )
     .join('');
@@ -52,13 +61,12 @@ export function buildCompleteTransactionHTML(data: FullTransactionPayload): stri
     .map(
       (r) => `
       <tr>
-        <td>${escapeHtml(r.particulars)}${r.isNetWeightAdjusted ? ' <span class="badge">Adj</span>' : ''}</td>
+        <td class="bold">${escapeHtml(r.particulars)}${r.isNetWeightAdjusted ? ' <span class="badge">Adj</span>' : ''}</td>
         <td class="right">${r.grossWeight.toFixed(1)}</td>
         <td class="right">${r.deductionPercent}%</td>
-        <td class="right">${r.deductionWeight.toFixed(1)}</td>
         <td class="right bold">${r.netWeight.toFixed(1)}</td>
         <td class="right">${formatINR(r.ratePaise)}</td>
-        <td class="right bold">${formatINR(r.amountPaise)}</td>
+        <td class="right bold navy">${formatINR(r.amountPaise)}</td>
       </tr>`
     )
     .join('');
@@ -72,196 +80,203 @@ export function buildCompleteTransactionHTML(data: FullTransactionPayload): stri
           : e.description || 'Manual';
       return `
       <tr>
-        <td>${escapeHtml(e.name)}</td>
-        <td>${escapeHtml(calcText)}</td>
+        <td class="bold">${escapeHtml(e.name)}</td>
+        <td class="muted">${escapeHtml(calcText)}</td>
         <td class="right bold">${formatINR(e.amountPaise)}</td>
       </tr>`;
     })
     .join('');
+
+  const subMetaHtml = [
+    business.businessSubtitle ? escapeHtml(business.businessSubtitle) : '',
+    business.businessAddress ? escapeHtml(business.businessAddress) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
 <style>
-  @page { size: A4; margin: 14mm 12mm 16mm 12mm; }
-  body { font-family: 'Helvetica Neue', Arial, sans-serif; color: #10243B; font-size: 11px; margin: 0; line-height: 1.38; }
-  .header { border-bottom: 3px solid #0F4C81; padding-bottom: 10px; margin-bottom: 14px; }
-  .top-meta { display: flex; justify-content: space-between; font-size: 10px; color: #36506C; margin-bottom: 4px; font-weight: 600; }
+  @page { size: A4; margin: 12mm 11mm 14mm 11mm; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; color: #0C1E33; font-size: 11px; margin: 0; line-height: 1.4; background: #FFFFFF; }
+  .sheet { border: 1.5px solid #D8C391; border-radius: 8px; overflow: hidden; }
+  .header { background: #0A2540; color: #FFFFFF; padding: 14px 20px 16px; border-bottom: 4px solid #C59B3B; }
+  .top-meta { display: flex; justify-content: space-between; font-size: 10px; color: #E3C572; font-weight: 700; letter-spacing: 0.4px; margin-bottom: 6px; }
   .brand { text-align: center; }
-  .brand h1 { margin: 2px 0; font-size: 22px; color: #0F4C81; letter-spacing: 0.6px; text-transform: uppercase; }
-  .brand .sub { font-size: 11px; color: #36506C; font-weight: 600; }
-  .brand .addr { font-size: 11px; color: #10243B; font-weight: 700; margin-top: 2px; }
-  .doc-pill { display: inline-block; margin-top: 6px; padding: 3px 14px; background: #0F4C81; color: #FFFFFF; font-size: 10px; font-weight: 700; border-radius: 12px; letter-spacing: 0.8px; }
-  .section { margin-bottom: 12px; page-break-inside: avoid; }
-  .section-title { background: #EBF2FA; border-left: 4px solid #0F4C81; padding: 5px 10px; font-weight: 700; color: #0F4C81; font-size: 11px; text-transform: uppercase; margin-bottom: 6px; }
-  .grid-2 { display: table; width: 100%; border-collapse: collapse; }
-  .grid-2 .cell { display: table-cell; width: 50%; padding: 3px 8px; vertical-align: top; border: 1px solid #D8E3EE; }
-  .label { font-size: 9px; color: #5A7089; text-transform: uppercase; font-weight: 700; }
-  .val { font-size: 11.5px; color: #10243B; font-weight: 600; }
-  table { width: 100%; border-collapse: collapse; }
-  th { background: #0F4C81; color: #FFFFFF; padding: 6px 6px; font-size: 10px; text-align: left; border: 1px solid #0F4C81; }
-  td { padding: 5px 6px; border: 1px solid #D8E3EE; font-size: 10.5px; }
-  tr:nth-child(even) td { background: #F8FBFF; }
-  .center { text-align: center; }
-  .right { text-align: right; }
+  .crest { display: inline-block; width: 30px; height: 30px; line-height: 28px; border: 1.5px solid #C59B3B; border-radius: 8px; color: #E3C572; font-size: 15px; margin-bottom: 4px; background: rgba(197,155,59,0.14); }
+  .brand h1 { margin: 2px 0; font-size: 24px; color: #FFFFFF; letter-spacing: 1.6px; text-transform: uppercase; font-weight: 800; }
+  .brand .sub { font-size: 10.5px; color: rgba(255,255,255,0.82); margin-top: 2px; }
+  .doc-pill { display: inline-block; margin-top: 8px; padding: 3px 16px; border: 1px solid #C59B3B; background: rgba(197,155,59,0.18); color: #F5E2AC; font-size: 9.5px; font-weight: 800; border-radius: 14px; letter-spacing: 1.2px; }
+  .body { padding: 14px 18px 18px; }
+  .section { margin-bottom: 13px; page-break-inside: avoid; }
+  .section-title { font-weight: 800; color: #0A2540; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; border-left: 3.5px solid #C59B3B; background: #F5F7FB; padding: 5px 10px; margin-bottom: 6px; }
+  .info-grid { width: 100%; border-collapse: collapse; }
+  .info-grid td { width: 50%; padding: 6px 10px; border: 1px solid #E2E8F2; vertical-align: top; }
+  .label { font-size: 8.5px; color: #647990; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px; }
+  .val { font-size: 12px; color: #0A2540; font-weight: 700; margin-top: 1px; }
+  table.data { width: 100%; border-collapse: collapse; }
+  table.data th { background: #0A2540; color: #F5E2AC; padding: 6px 8px; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.4px; text-align: left; border: 1px solid #0A2540; }
+  table.data td { padding: 6px 8px; border: 1px solid #E2E8F2; font-size: 10.5px; }
+  table.data tr:nth-child(even) td { background: #FAFBFD; }
+  .center { text-align: center !important; }
+  .right { text-align: right !important; font-variant-numeric: tabular-nums; }
   .bold { font-weight: 700; }
-  .total-row td { background: #EBF2FA !important; font-weight: 700; border-top: 2px solid #0F4C81; }
-  .grand-row td { background: #0F4C81 !important; color: #FFFFFF !important; font-weight: 700; font-size: 12px; }
-  .badge { font-size: 8px; padding: 1px 4px; background: #FEF3E2; color: #B4690E; border: 1px solid #B4690E; border-radius: 3px; font-weight: 700; }
-  .footer-sign { margin-top: 24px; display: flex; justify-content: space-between; align-items: flex-end; page-break-inside: avoid; }
-  .sign-box { text-align: center; width: 200px; }
-  .sign-line { border-top: 1px solid #10243B; margin-top: 38px; padding-top: 4px; font-weight: 700; font-size: 10px; }
-  .foot-note { margin-top: 14px; font-size: 9px; color: #6B7F94; text-align: center; border-top: 1px dashed #C7D6E6; padding-top: 6px; }
+  .navy { color: #0A2540; }
+  .muted { color: #5B7086; }
+  .green { color: #0E7C52; }
+  .amber { color: #B26B0B; }
+  .subtotal-row td { background: #FBF5E6 !important; font-weight: 800; color: #0A2540; border-top: 1.5px solid #C59B3B; }
+  .today-row td { background: #EBF2FA !important; font-weight: 800; color: #0A2540; font-size: 11.5px; border-top: 1.5px solid #0A2540; }
+  .grand-row td { background: #0A2540 !important; color: #F5E2AC !important; font-weight: 800; font-size: 12.5px; padding: 8px 10px; border: 1px solid #C59B3B; }
+  .badge { font-size: 8px; padding: 1px 5px; background: #FEF4E4; color: #B26B0B; border: 1px solid #B26B0B; border-radius: 3px; font-weight: 700; }
+  .footer-sign { margin-top: 22px; display: flex; justify-content: space-between; align-items: flex-end; page-break-inside: avoid; }
+  .sign-box { text-align: center; width: 210px; }
+  .sign-line { border-top: 1.5px solid #0A2540; margin-top: 34px; padding-top: 5px; font-weight: 800; font-size: 10px; color: #0A2540; }
+  .foot-note { margin-top: 12px; font-size: 9px; color: #6B7F94; text-align: center; border-top: 1px dashed #D8C391; padding-top: 7px; }
 </style>
 </head>
 <body>
+<div class="sheet">
   <div class="header">
     <div class="top-meta">
-      <span>GSTIN: ${escapeHtml(business.gstin || '-')}</span>
-      <span>Mob: ${escapeHtml(business.contactPhone || '-')}</span>
+      <span>GSTIN: ${escapeHtml(business.gstin || '37AQFPM9201L1ZK')}</span>
+      <span>${business.contactPhone ? `MOB: ${escapeHtml(business.contactPhone)}` : `DATE: ${escapeHtml(formatDisplayDate(bill.billDate))}`}</span>
     </div>
     <div class="brand">
+      <div class="crest">♛</div>
       <h1>${escapeHtml(business.businessName)}</h1>
-      <div class="sub">(${escapeHtml(business.businessSubtitle)})</div>
-      <div class="addr">${escapeHtml(business.businessAddress)}</div>
-      <div class="doc-pill">COMPLETE TRANSACTION STATEMENT &amp; BILL OF SUPPLY</div>
+      ${subMetaHtml ? `<div class="sub">${subMetaHtml}</div>` : ''}
+      <div class="doc-pill">BILL OF SUPPLY &amp; ACCOUNT STATEMENT</div>
     </div>
   </div>
 
-  <div class="section">
-    <div class="section-title">Section 1 — Bill Details</div>
-    <div class="grid-2">
-      <div class="cell"><div class="label">Bill Number</div><div class="val">${escapeHtml(bill.billNumber)}</div></div>
-      <div class="cell"><div class="label">Bill Date</div><div class="val">${escapeHtml(formatDisplayDate(bill.billDate))}</div></div>
-    </div>
-    <div class="grid-2">
-      <div class="cell"><div class="label">Customer Name (To)</div><div class="val">${escapeHtml(bill.customerNameSnapshot)}</div></div>
-      <div class="cell"><div class="label">Vehicle Number</div><div class="val">${escapeHtml(bill.vehicleNumber)}</div></div>
-    </div>
-    <div class="grid-2">
-      <div class="cell"><div class="label">Driver Name</div><div class="val">${escapeHtml(bill.driverName || '-')}</div></div>
-      <div class="cell"><div class="label">Driver Mobile</div><div class="val">${escapeHtml(bill.driverMobile || '-')}</div></div>
-    </div>
-  </div>
-
-  <div class="section">
-    <div class="section-title">Section 2 — Particulars</div>
-    <table>
-      <thead>
+  <div class="body">
+    <div class="section">
+      <div class="section-title">1. Bill Details</div>
+      <table class="info-grid">
         <tr>
-          <th class="center" style="width:7%;">Sl</th>
-          <th>Particulars</th>
-          <th class="center" style="width:12%;">Count</th>
-          <th class="right" style="width:12%;">Boxes</th>
-          <th class="right" style="width:14%;">Box Wt (kg)</th>
-          <th class="right" style="width:16%;">Total Wt (kg)</th>
+          <td><div class="label">Bill Number</div><div class="val">#${escapeHtml(bill.billNumber)}</div></td>
+          <td><div class="label">Bill Date</div><div class="val">${escapeHtml(formatDisplayDate(bill.billDate))}</div></td>
         </tr>
-      </thead>
-      <tbody>
-        ${itemRowsHtml || '<tr><td colspan="6" class="center">No particulars entered</td></tr>'}
-        <tr class="total-row">
-          <td colspan="3" class="right">TOTAL</td>
-          <td class="right">${bill.totalBoxes}</td>
-          <td></td>
-          <td class="right">${bill.totalGrossWeight.toFixed(1)} kg</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-
-  <div class="section">
-    <div class="section-title">Section 3 — Weight &amp; Amount Calculation</div>
-    <table>
-      <thead>
         <tr>
-          <th>Particulars</th>
-          <th class="right">Gross Wt</th>
-          <th class="right">Ded %</th>
-          <th class="right">Ded Wt</th>
-          <th class="right">Net Wt</th>
-          <th class="right">Rate</th>
-          <th class="right">Amount</th>
+          <td><div class="label">Customer Name (To)</div><div class="val">${escapeHtml(bill.customerNameSnapshot)}</div></td>
+          <td><div class="label">Vehicle Number</div><div class="val">${escapeHtml(bill.vehicleNumber)}</div></td>
         </tr>
-      </thead>
-      <tbody>
-        ${calcRowsHtml || '<tr><td colspan="7" class="center">Calculation pending</td></tr>'}
-        <tr class="total-row">
-          <td>TOTAL</td>
-          <td class="right">${bill.totalGrossWeight.toFixed(1)} kg</td>
-          <td></td>
-          <td class="right">${bill.totalDeductionWeight.toFixed(1)} kg</td>
-          <td class="right">${bill.totalNetWeight.toFixed(1)} kg</td>
-          <td></td>
-          <td class="right">${formatINR(bill.productAmountPaise)}</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-
-  <div class="section">
-    <div class="section-title">Section 4 — Expense Breakdown</div>
-    <table>
-      <thead>
         <tr>
-          <th style="width:32%;">Expense</th>
-          <th>Calculation / Notes</th>
-          <th class="right" style="width:22%;">Amount</th>
+          <td><div class="label">Driver Name</div><div class="val">${escapeHtml(bill.driverName || '—')}</div></td>
+          <td><div class="label">Driver Mobile</div><div class="val">${escapeHtml(bill.driverMobile || '—')}</div></td>
         </tr>
-      </thead>
-      <tbody>
-        ${expenseRowsHtml || '<tr><td colspan="3" class="center">No expenses recorded</td></tr>'}
-        <tr class="total-row">
-          <td colspan="2" class="right">TOTAL EXPENSES</td>
-          <td class="right">${formatINR(bill.totalExpensesPaise)}</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-
-  <div class="section">
-    <div class="section-title">Section 5 — Financial Summary</div>
-    <table>
-      <tbody>
-        <tr><td>Total Gross Weight</td><td class="right bold">${bill.totalGrossWeight.toFixed(1)} kg</td></tr>
-        <tr><td>Total Deduction Weight</td><td class="right bold">${bill.totalDeductionWeight.toFixed(1)} kg</td></tr>
-        <tr><td>Total Net Weight</td><td class="right bold">${bill.totalNetWeight.toFixed(1)} kg</td></tr>
-        <tr><td>Product Amount</td><td class="right bold">${formatINR(bill.productAmountPaise)}</td></tr>
-        <tr><td>Total Expenses (${escapeHtml(treatmentLabel(bill.expenseTreatment))})</td><td class="right bold">${formatINR(bill.totalExpensesPaise)}</td></tr>
-        <tr class="grand-row"><td>TOTAL TRANSACTION AMOUNT</td><td class="right">${formatINR(bill.finalTransactionAmountPaise)}</td></tr>
-      </tbody>
-    </table>
-  </div>
-
-  <div class="section">
-    <div class="section-title">Section 6 — Account Details</div>
-    <table>
-      <tbody>
-        <tr><td>Today's Total Amount</td><td class="right bold">${formatINR(accountSummary.billAmountPaise || bill.finalTransactionAmountPaise)}</td></tr>
-        <tr><td>Previous Balance (O.B)</td><td class="right bold">${formatINR(accountSummary.openingBalancePaise)}</td></tr>
-        <tr class="total-row"><td>TOTAL BALANCE</td><td class="right">${formatINR(accountSummary.openingBalancePaise + (accountSummary.billAmountPaise || bill.finalTransactionAmountPaise))}</td></tr>
-        <tr><td>Amount Received Today</td><td class="right bold">${formatINR(accountSummary.paymentsReceivedPaise)}</td></tr>
-        <tr><td><strong>Remaining Balance</strong></td><td class="right bold">${formatINR(accountSummary.openingBalancePaise + (accountSummary.billAmountPaise || bill.finalTransactionAmountPaise) - accountSummary.paymentsReceivedPaise)}</td></tr>
-        <tr><td>Additional Interest / Adjustments</td><td class="right bold">${formatINR(accountSummary.interestAndAdjustmentsPaise)}</td></tr>
-        <tr class="grand-row"><td>FINAL BALANCE (CARRY FORWARD)</td><td class="right" style="font-size:12px;">${formatINR(accountSummary.closingBalancePaise)}</td></tr>
-      </tbody>
-    </table>
-  </div>
-
-  <div class="footer-sign">
-    <div>
-      <div><strong>Bill Date:</strong> ${escapeHtml(formatDisplayDate(bill.billDate))}</div>
-      <div><strong>Status:</strong> ${escapeHtml(bill.status.replace('_', ' ').toUpperCase())}</div>
+      </table>
     </div>
-    <div class="sign-box">
-      <div class="sign-line">For ${escapeHtml(business.businessName)}</div>
-      <div style="font-size:9px; color:#5A7089;">Authorized Signatory</div>
+
+    <div class="section">
+      <div class="section-title">2. Particulars</div>
+      <table class="data">
+        <thead>
+          <tr>
+            <th class="center" style="width:7%;">Sl</th>
+            <th>Particulars</th>
+            <th class="center" style="width:12%;">Count</th>
+            <th class="right" style="width:12%;">Boxes</th>
+            <th class="right" style="width:14%;">Box Wt</th>
+            <th class="right" style="width:16%;">Total Wt</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${itemRowsHtml || '<tr><td colspan="6" class="center muted">No particulars entered</td></tr>'}
+          <tr class="subtotal-row">
+            <td colspan="3" class="right">TOTAL</td>
+            <td class="right">${bill.totalBoxes}</td>
+            <td></td>
+            <td class="right">${bill.totalGrossWeight.toFixed(1)} kg</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section">
+      <div class="section-title">3. Weight &amp; Amount Calculation</div>
+      <table class="data">
+        <thead>
+          <tr>
+            <th>Particulars</th>
+            <th class="right">Gross (kg)</th>
+            <th class="right">Ded %</th>
+            <th class="right">Net (kg)</th>
+            <th class="right">Rate (₹)</th>
+            <th class="right">Amount (₹)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${calcRowsHtml || '<tr><td colspan="6" class="center muted">Calculation pending</td></tr>'}
+          <tr class="subtotal-row">
+            <td>PRODUCT AMOUNT</td>
+            <td class="right">${bill.totalGrossWeight.toFixed(1)}</td>
+            <td class="right">—</td>
+            <td class="right">${bill.totalNetWeight.toFixed(1)}</td>
+            <td class="right">—</td>
+            <td class="right">${formatINR(bill.productAmountPaise)}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section">
+      <div class="section-title">4. Expense Breakdown</div>
+      <table class="data">
+        <thead>
+          <tr>
+            <th style="width:32%;">Expense</th>
+            <th>Details</th>
+            <th class="right" style="width:22%;">Amount (₹)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${expenseRowsHtml || '<tr><td colspan="3" class="center muted">No expenses recorded</td></tr>'}
+          <tr class="subtotal-row">
+            <td colspan="2" class="right">TOTAL EXPENSES</td>
+            <td class="right">${formatINR(bill.totalExpensesPaise)}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section">
+      <div class="section-title">5. Bill Total &amp; Account Balance</div>
+      <table class="data">
+        <tbody>
+          <tr><td>Product Amount</td><td class="right bold">${formatINR(bill.productAmountPaise)}</td></tr>
+          <tr><td>${escapeHtml(expenseFormulaLabel(bill.expenseTreatment))}</td><td class="right bold ${bill.expenseTreatment === 'deduct' ? 'amber' : ''}">${expenseSignedAmount(bill.totalExpensesPaise, bill.expenseTreatment)}</td></tr>
+          <tr class="today-row"><td>TODAY'S TOTAL AMOUNT</td><td class="right">${formatINR(todayAmt)}</td></tr>
+          <tr><td>Previous Balance (O.B)</td><td class="right bold">${formatINR(accountSummary.openingBalancePaise)}</td></tr>
+          <tr class="subtotal-row"><td>TOTAL BALANCE</td><td class="right">${formatINR(totalBalance)}</td></tr>
+          <tr><td>Amount Received Today</td><td class="right bold green">−${formatINR(accountSummary.paymentsReceivedPaise)}</td></tr>
+          <tr class="today-row"><td>REMAINING BALANCE</td><td class="right">${formatINR(remainingBalance)}</td></tr>
+          <tr><td>Additional Interest / Adjustments</td><td class="right bold amber">+${formatINR(accountSummary.interestAndAdjustmentsPaise)}</td></tr>
+          <tr class="grand-row"><td>FINAL BALANCE (CARRY FORWARD)</td><td class="right">${formatINR(accountSummary.closingBalancePaise)}</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="footer-sign">
+      <div class="muted" style="font-size:9.5px;">
+        <div><strong>Bill Date:</strong> ${escapeHtml(formatDisplayDate(bill.billDate))}</div>
+        <div><strong>Status:</strong> ${escapeHtml(bill.status.replace('_', ' ').toUpperCase())}</div>
+      </div>
+      <div class="sign-box">
+        <div class="sign-line">For ${escapeHtml(business.businessName)}</div>
+        <div class="muted" style="font-size:8.5px;">Authorized Signatory</div>
+      </div>
+    </div>
+
+    <div class="foot-note">
+      ${escapeHtml(business.businessName)} · GSTIN: ${escapeHtml(business.gstin || '37AQFPM9201L1ZK')} · Generated on ${escapeHtml(generatedOn)}
     </div>
   </div>
-
-  <div class="foot-note">
-    Generated by ${escapeHtml(business.appName)} on ${escapeHtml(generatedOn)} · Computer generated statement
-  </div>
+</div>
 </body>
 </html>`;
 }
@@ -281,19 +296,21 @@ function openWebPrintWindow(html: string, title: string): void {
     try {
       win.print();
     } catch {
-      // User can still press Ctrl+P / Share -> Save as PDF manually
+      // User can still save as PDF manually
     }
   }, 350);
 }
 
 /**
- * Generates a crisp retina (2x) PNG screenshot of the complete transaction statement on Web.
+ * Generates a royal, high-resolution (2x) structured PNG statement sheet for WhatsApp sharing.
+ * Every table has aligned columns, crisp gold/navy styling, and explicit deduction/addition math.
  */
 async function renderTransactionScreenshotBlob(data: FullTransactionPayload): Promise<Blob> {
   const { bill, items, calculation, expenses, accountSummary, business } = data;
-  const width = 760;
+  const width = 820;
   const pad = 28;
-  const lineH = 26;
+  const tableW = width - pad * 2;
+  const rowH = 29;
 
   const visibleExpenses = expenses.filter((e) => e.amountPaise > 0);
   const calcRows = calculation?.rows ?? [];
@@ -302,167 +319,299 @@ async function renderTransactionScreenshotBlob(data: FullTransactionPayload): Pr
   const totalBalance = accountSummary.openingBalancePaise + todayAmt;
   const remainingBalance = totalBalance - accountSummary.paymentsReceivedPaise;
 
-  // Estimate exact height cleanly before drawing
-  const estimatedHeight =
-    140 + // header
-    96 + // bill details
-    46 + Math.max(1, items.length) * lineH + 30 + // particulars
-    46 + Math.max(1, calcRows.length) * lineH + 30 + // calculation
-    46 + Math.max(1, visibleExpenses.length) * lineH + 30 + // expenses
-    240 + // account balance summary
-    58; // footer
+  // Accurate dynamic canvas height
+  const totalH =
+    144 + // Royal header
+    118 + // Bill details 2-col card
+    64 + Math.max(1, items.length) * rowH + 34 + // Particulars table
+    64 + Math.max(1, calcRows.length) * rowH + 34 + // Calculation table
+    64 + Math.max(1, visibleExpenses.length) * rowH + 34 + // Expenses table
+    346 + // Financial + Account summary (explicit Less/Add line!)
+    64; // Footer
 
   const canvas = document.createElement('canvas');
   const scale = 2;
   canvas.width = width * scale;
-  canvas.height = estimatedHeight * scale;
+  canvas.height = totalH * scale;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Could not create image canvas.');
   ctx.scale(scale, scale);
 
-  // White background
+  // Clean pearl background + subtle royal outer border
   ctx.fillStyle = '#FFFFFF';
-  ctx.fillRect(0, 0, width, estimatedHeight);
+  ctx.fillRect(0, 0, width, totalH);
+  ctx.strokeStyle = '#D6C08E';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(8, 8, width - 16, totalH - 16);
 
-  // Header Banner
-  ctx.fillStyle = '#0F4C81';
-  ctx.fillRect(0, 0, width, 118);
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.font = '600 12px Arial, sans-serif';
+  // Deep Royal Navy Header
+  ctx.fillStyle = '#0A2540';
+  ctx.fillRect(9, 9, width - 18, 122);
+  // Gold bottom accent strip
+  ctx.fillStyle = '#C59B3B';
+  ctx.fillRect(9, 131, width - 18, 5);
+
+  ctx.font = '700 12px Arial, sans-serif';
+  ctx.fillStyle = '#E3C572';
   ctx.textAlign = 'left';
-  ctx.fillText(`GSTIN: ${business.gstin || '-'}`, pad, 24);
+  ctx.fillText(`GSTIN: ${business.gstin || '37AQFPM9201L1ZK'}`, pad, 32);
   ctx.textAlign = 'right';
-  ctx.fillText(`Mob: ${business.contactPhone || '-'}`, width - pad, 24);
+  ctx.fillText(
+    business.contactPhone ? `MOB: ${business.contactPhone}` : `BILL #${bill.billNumber}`,
+    width - pad,
+    32
+  );
 
+  // Royal Gold Crest box
+  ctx.fillStyle = 'rgba(197, 155, 59, 0.16)';
+  ctx.strokeStyle = '#C59B3B';
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(width / 2 - 18, 38, 36, 28);
+  ctx.strokeRect(width / 2 - 18, 38, 36, 28);
+  ctx.fillStyle = '#E3C572';
   ctx.textAlign = 'center';
+  ctx.font = '700 17px Arial, sans-serif';
+  ctx.fillText('♛', width / 2, 58);
+
+  // Brand Name
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 26px Arial, sans-serif';
-  ctx.fillText(business.businessName.toUpperCase(), width / 2, 60);
-  ctx.font = '600 13px Arial, sans-serif';
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  ctx.fillText(`(${business.businessSubtitle})`, width / 2, 81);
-  ctx.fillText(business.businessAddress, width / 2, 100);
+  ctx.font = '800 28px Arial, sans-serif';
+  ctx.fillText(business.businessName.toUpperCase(), width / 2, 92);
 
-  let y = 142;
+  // Doc Pill
+  ctx.fillStyle = 'rgba(197,155,59,0.22)';
+  ctx.fillRect(width / 2 - 150, 102, 300, 20);
+  ctx.fillStyle = '#F5E2AC';
+  ctx.font = '700 10px Arial, sans-serif';
+  ctx.fillText('BILL OF SUPPLY & ACCOUNT STATEMENT', width / 2, 116);
 
-  const drawSectionHeader = (title: string) => {
-    ctx.fillStyle = '#EBF2FA';
-    ctx.fillRect(pad, y - 16, width - pad * 2, 26);
-    ctx.fillStyle = '#0F4C81';
-    ctx.fillRect(pad, y - 16, 4, 26);
-    ctx.font = '700 13px Arial, sans-serif';
+  let y = 160;
+
+  const drawSectionTitle = (title: string) => {
+    ctx.fillStyle = '#F4F7FB';
+    ctx.fillRect(pad, y, tableW, 26);
+    ctx.fillStyle = '#C59B3B';
+    ctx.fillRect(pad, y, 4, 26);
+    ctx.fillStyle = '#0A2540';
+    ctx.font = '800 11.5px Arial, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(title, pad + 12, y + 1);
-    y += 28;
+    ctx.fillText(title.toUpperCase(), pad + 12, y + 17);
+    y += 32;
   };
 
-  const drawKV = (
-    left: string,
-    right: string,
-    opts: { bold?: boolean; color?: string; bg?: string; fontSize?: number } = {}
+  const drawTableHeader = (cols: Array<{ text: string; x: number; align?: CanvasTextAlign }>) => {
+    ctx.fillStyle = '#0A2540';
+    ctx.fillRect(pad, y, tableW, 26);
+    ctx.fillStyle = '#F5E2AC';
+    ctx.font = '700 10.5px Arial, sans-serif';
+    cols.forEach((c) => {
+      ctx.textAlign = c.align || 'left';
+      ctx.fillText(c.text, c.x, y + 17);
+    });
+    y += 26;
+  };
+
+  const drawTableRow = (
+    cols: Array<{ text: string; x: number; align?: CanvasTextAlign; bold?: boolean; color?: string }>,
+    alt: boolean
   ) => {
-    if (opts.bg) {
-      ctx.fillStyle = opts.bg;
-      ctx.fillRect(pad, y - 17, width - pad * 2, 28);
-    }
-    ctx.font = `${opts.bold ? '700' : '500'} ${opts.fontSize ?? 13}px Arial, sans-serif`;
-    ctx.fillStyle = opts.color || '#10243B';
-    ctx.textAlign = 'left';
-    ctx.fillText(left, pad + 10, y + 1);
-    ctx.textAlign = 'right';
-    ctx.fillText(right, width - pad - 10, y + 1);
-    y += lineH;
+    ctx.fillStyle = alt ? '#FAFBFD' : '#FFFFFF';
+    ctx.fillRect(pad, y, tableW, rowH);
+    ctx.strokeStyle = '#E4EAF2';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(pad, y, tableW, rowH);
+    cols.forEach((c) => {
+      ctx.font = `${c.bold ? '700' : '500'} 12px Arial, sans-serif`;
+      ctx.fillStyle = c.color || '#0C1E33';
+      ctx.textAlign = c.align || 'left';
+      ctx.fillText(c.text, c.x, y + 19);
+    });
+    y += rowH;
   };
 
-  // Section 1: Bill Details
-  drawSectionHeader('BILL DETAILS');
-  drawKV(`Bill #${bill.billNumber}`, formatDisplayDate(bill.billDate), { bold: true });
-  drawKV(`To: ${bill.customerNameSnapshot}`, `Vehicle: ${bill.vehicleNumber}`);
-  y += 8;
+  const drawSubtotalRow = (left: string, right: string, opts: { bg?: string; color?: string; border?: string; boldSize?: number } = {}) => {
+    ctx.fillStyle = opts.bg || '#FBF5E6';
+    ctx.fillRect(pad, y, tableW, 32);
+    ctx.strokeStyle = opts.border || '#C59B3B';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(pad, y, tableW, 32);
+    ctx.font = `800 ${opts.boldSize ?? 12.5}px Arial, sans-serif`;
+    ctx.fillStyle = opts.color || '#0A2540';
+    ctx.textAlign = 'left';
+    ctx.fillText(left, pad + 12, y + 21);
+    ctx.textAlign = 'right';
+    ctx.fillText(right, width - pad - 12, y + 21);
+    y += 32;
+  };
 
-  // Section 2: Particulars
-  drawSectionHeader('PARTICULARS');
+  // 1. Bill Details Grid
+  drawSectionTitle('1. Bill Details');
+  const halfW = tableW / 2;
+  const drawDetailPair = (l1: string, v1: string, l2: string, v2: string) => {
+    ctx.strokeStyle = '#E2E8F2';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(pad, y, halfW, 36);
+    ctx.strokeRect(pad + halfW, y, halfW, 36);
+    ctx.textAlign = 'left';
+    ctx.font = '700 9px Arial, sans-serif';
+    ctx.fillStyle = '#647990';
+    ctx.fillText(l1.toUpperCase(), pad + 10, y + 13);
+    ctx.fillText(l2.toUpperCase(), pad + halfW + 10, y + 13);
+    ctx.font = '700 13px Arial, sans-serif';
+    ctx.fillStyle = '#0A2540';
+    ctx.fillText(v1, pad + 10, y + 29);
+    ctx.fillText(v2, pad + halfW + 10, y + 29);
+    y += 36;
+  };
+  drawDetailPair('Bill Number', `#${bill.billNumber}`, 'Bill Date', formatDisplayDate(bill.billDate));
+  drawDetailPair('Customer (To)', bill.customerNameSnapshot, 'Vehicle Number', bill.vehicleNumber);
+  y += 14;
+
+  // 2. Particulars Table
+  drawSectionTitle('2. Particulars');
+  drawTableHeader([
+    { text: 'SL', x: pad + 12 },
+    { text: 'PARTICULARS', x: pad + 54 },
+    { text: 'COUNT', x: pad + 350, align: 'center' },
+    { text: 'BOXES', x: pad + 470, align: 'right' },
+    { text: 'BOX WT', x: pad + 590, align: 'right' },
+    { text: 'TOTAL WT', x: width - pad - 12, align: 'right' },
+  ]);
   if (items.length === 0) {
-    drawKV('No items', '-');
+    drawTableRow([{ text: 'No particulars entered', x: pad + 12, color: '#647990' }], false);
   } else {
-    items.forEach((it) => {
-      drawKV(
-        `${it.serialNumber}. ${it.particulars}  (${it.boxes} boxes)`,
-        `${it.totalWeight.toFixed(1)} kg`
+    items.forEach((it, i) => {
+      drawTableRow(
+        [
+          { text: String(it.serialNumber), x: pad + 12, color: '#647990' },
+          { text: it.particulars, x: pad + 54, bold: true },
+          { text: it.count || '—', x: pad + 350, align: 'center' },
+          { text: String(it.boxes), x: pad + 470, align: 'right' },
+          { text: it.boxWeight != null ? it.boxWeight.toFixed(1) : '—', x: pad + 590, align: 'right' },
+          { text: `${it.totalWeight.toFixed(1)} kg`, x: width - pad - 12, align: 'right', bold: true },
+        ],
+        i % 2 === 1
       );
     });
   }
-  drawKV(`Total Boxes: ${bill.totalBoxes}`, `${bill.totalGrossWeight.toFixed(1)} kg`, {
-    bold: true,
-    color: '#0F4C81',
-    bg: '#F4F7FB',
-  });
-  y += 8;
+  drawSubtotalRow(`TOTAL BOXES: ${bill.totalBoxes}`, `${bill.totalGrossWeight.toFixed(1)} kg`);
+  y += 14;
 
-  // Section 3: Weight & Amount Calculation
-  drawSectionHeader('WEIGHT & AMOUNT CALCULATION');
+  // 3. Weight & Amount Calculation Table
+  drawSectionTitle('3. Weight & Amount Calculation');
+  drawTableHeader([
+    { text: 'PARTICULARS', x: pad + 12 },
+    { text: 'GROSS (KG)', x: pad + 310, align: 'right' },
+    { text: 'DED %', x: pad + 395, align: 'right' },
+    { text: 'NET (KG)', x: pad + 505, align: 'right' },
+    { text: 'RATE (₹)', x: pad + 610, align: 'right' },
+    { text: 'AMOUNT (₹)', x: width - pad - 12, align: 'right' },
+  ]);
   if (calcRows.length === 0) {
-    drawKV('Calculation pending', '-');
+    drawTableRow([{ text: 'Calculation pending', x: pad + 12, color: '#647990' }], false);
   } else {
-    calcRows.forEach((r) => {
-      drawKV(
-        `${r.particulars}  (${r.grossWeight.toFixed(1)} − ${r.deductionPercent}% = ${r.netWeight.toFixed(1)} kg × ${formatINR(r.ratePaise)})`,
-        formatINR(r.amountPaise)
+    calcRows.forEach((r, i) => {
+      drawTableRow(
+        [
+          { text: r.particulars, x: pad + 12, bold: true },
+          { text: r.grossWeight.toFixed(1), x: pad + 310, align: 'right' },
+          { text: `${r.deductionPercent}%`, x: pad + 395, align: 'right' },
+          { text: r.netWeight.toFixed(1), x: pad + 505, align: 'right', bold: true },
+          { text: formatINR(r.ratePaise), x: pad + 610, align: 'right' },
+          { text: formatINR(r.amountPaise), x: width - pad - 12, align: 'right', bold: true, color: '#0A2540' },
+        ],
+        i % 2 === 1
       );
     });
   }
-  drawKV('Product Amount', formatINR(bill.productAmountPaise), {
-    bold: true,
-    color: '#0F4C81',
-    bg: '#F4F7FB',
-  });
-  y += 8;
+  drawSubtotalRow('PRODUCT AMOUNT', formatINR(bill.productAmountPaise));
+  y += 14;
 
-  // Section 4: Expenses
-  drawSectionHeader('EXPENSES');
+  // 4. Expenses Table
+  drawSectionTitle('4. Expenses');
+  drawTableHeader([
+    { text: 'EXPENSE', x: pad + 12 },
+    { text: 'DETAILS', x: pad + 260 },
+    { text: 'AMOUNT (₹)', x: width - pad - 12, align: 'right' },
+  ]);
   if (visibleExpenses.length === 0) {
-    drawKV('No expenses', '₹0');
+    drawTableRow([{ text: 'No expenses recorded', x: pad + 12, color: '#647990' }], false);
   } else {
-    visibleExpenses.forEach((e) => {
-      const detail = e.quantity && e.ratePaise ? ` (${e.quantity} × ${formatINR(e.ratePaise)})` : '';
-      drawKV(`${e.name}${detail}`, formatINR(e.amountPaise));
+    visibleExpenses.forEach((e, i) => {
+      const detail = e.quantity && e.ratePaise ? `${e.quantity} × ${formatINR(e.ratePaise)}` : e.description || 'Manual';
+      drawTableRow(
+        [
+          { text: e.name, x: pad + 12, bold: true },
+          { text: detail, x: pad + 260, color: '#5B7086' },
+          { text: formatINR(e.amountPaise), x: width - pad - 12, align: 'right', bold: true },
+        ],
+        i % 2 === 1
+      );
     });
   }
-  drawKV('Total Expenses', formatINR(bill.totalExpensesPaise), {
-    bold: true,
-    bg: '#F4F7FB',
-  });
-  y += 10;
+  drawSubtotalRow('TOTAL EXPENSES', formatINR(bill.totalExpensesPaise));
+  y += 14;
 
-  // Section 5: Account Summary (Exact Sheet Order)
-  drawSectionHeader('ACCOUNT & BALANCE SUMMARY');
-  drawKV("Today's Total Amount", formatINR(todayAmt), { bold: true });
-  drawKV('Previous Balance (O.B)', formatINR(accountSummary.openingBalancePaise));
-  drawKV('Total Balance', formatINR(totalBalance), { bold: true, color: '#0F4C81', bg: '#EBF2FA' });
-  drawKV('Amount Received Today', `−${formatINR(accountSummary.paymentsReceivedPaise)}`, {
-    bold: true,
-    color: '#137A4B',
+  // 5. Explicit Financial & Account Balance Summary
+  drawSectionTitle('5. Bill Total & Account Balance');
+  const drawSummaryLine = (label: string, value: string, opts: { bold?: boolean; color?: string; bg?: string } = {}) => {
+    ctx.fillStyle = opts.bg || '#FFFFFF';
+    ctx.fillRect(pad, y, tableW, 31);
+    ctx.strokeStyle = '#E2E8F2';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(pad, y, tableW, 31);
+    ctx.font = `${opts.bold ? '800' : '600'} 12.5px Arial, sans-serif`;
+    ctx.fillStyle = opts.color || '#0C1E33';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, pad + 12, y + 20);
+    ctx.textAlign = 'right';
+    ctx.fillText(value, width - pad - 12, y + 20);
+    y += 31;
+  };
+
+  drawSummaryLine('Product Amount', formatINR(bill.productAmountPaise), { bold: true });
+  drawSummaryLine(
+    expenseFormulaLabel(bill.expenseTreatment),
+    expenseSignedAmount(bill.totalExpensesPaise, bill.expenseTreatment),
+    { bold: true, color: bill.expenseTreatment === 'deduct' ? '#B26B0B' : '#0C1E33' }
+  );
+  drawSubtotalRow("TODAY'S TOTAL AMOUNT", formatINR(todayAmt), {
+    bg: '#EBF2FA',
+    color: '#0A2540',
+    border: '#0A2540',
+    boldSize: 13.5,
   });
-  drawKV('Remaining Balance', formatINR(remainingBalance), { bold: true, color: '#0F4C81' });
-  drawKV('Additional Interest / Adj', `+${formatINR(accountSummary.interestAndAdjustmentsPaise)}`, {
-    color: '#B4690E',
-  });
-  y += 4;
-  drawKV('FINAL BALANCE (CARRY FORWARD)', formatINR(accountSummary.closingBalancePaise), {
+  drawSummaryLine('Previous Balance (O.B)', formatINR(accountSummary.openingBalancePaise), { bold: true });
+  drawSubtotalRow('TOTAL BALANCE', formatINR(totalBalance));
+  drawSummaryLine('Amount Received Today', `−${formatINR(accountSummary.paymentsReceivedPaise)}`, {
     bold: true,
-    color: '#FFFFFF',
-    bg: '#0F4C81',
-    fontSize: 15,
+    color: '#0E7C52',
+  });
+  drawSubtotalRow('REMAINING BALANCE', formatINR(remainingBalance), {
+    bg: '#EBF2FA',
+    color: '#0A2540',
+    border: '#0A2540',
+    boldSize: 13,
+  });
+  drawSummaryLine('Additional Interest / Adjustments', `+${formatINR(accountSummary.interestAndAdjustmentsPaise)}`, {
+    bold: true,
+    color: '#B26B0B',
+  });
+  drawSubtotalRow('FINAL BALANCE (CARRY FORWARD)', formatINR(accountSummary.closingBalancePaise), {
+    bg: '#0A2540',
+    color: '#F5E2AC',
+    border: '#C59B3B',
+    boldSize: 15,
   });
 
   // Footer
-  ctx.fillStyle = '#5A7089';
-  ctx.font = '500 11px Arial, sans-serif';
+  ctx.fillStyle = '#647990';
+  ctx.font = '500 10.5px Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(
-    `Generated by ${business.appName} · ${new Date().toLocaleString('en-IN')}`,
+    `${business.businessName} · GSTIN: ${business.gstin || '37AQFPM9201L1ZK'} · ${new Date().toLocaleString('en-IN')}`,
     width / 2,
-    y + 24
+    y + 26
   );
 
   return new Promise<Blob>((resolve, reject) => {
@@ -478,12 +627,12 @@ export async function generateTransactionPdf(data: FullTransactionPayload): Prom
   const html = buildCompleteTransactionHTML(data);
 
   if (Platform.OS === 'web') {
-    openWebPrintWindow(html, `MKFisheries_Bill_${safeNum}`);
-    return `MKFisheries_Bill_${safeNum}.pdf`;
+    openWebPrintWindow(html, `AparnaSeaFoods_Bill_${safeNum}`);
+    return `AparnaSeaFoods_Bill_${safeNum}.pdf`;
   }
 
   const { uri } = await Print.printToFileAsync({ html, base64: false });
-  const dest = `${FileSystem.cacheDirectory}MKFisheries_Bill_${safeNum}.pdf`;
+  const dest = `${FileSystem.cacheDirectory}AparnaSeaFoods_Bill_${safeNum}.pdf`;
   try {
     await FileSystem.deleteAsync(dest, { idempotent: true });
     await FileSystem.copyAsync({ from: uri, to: dest });
@@ -496,8 +645,8 @@ export async function generateTransactionPdf(data: FullTransactionPayload): Prom
 export async function shareTransactionPdf(data: FullTransactionPayload): Promise<string> {
   const safeNum = data.bill.billNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
   if (Platform.OS === 'web') {
-    openWebPrintWindow(buildCompleteTransactionHTML(data), `MKFisheries_Bill_${safeNum}`);
-    return `MKFisheries_Bill_${safeNum}.pdf`;
+    openWebPrintWindow(buildCompleteTransactionHTML(data), `AparnaSeaFoods_Bill_${safeNum}`);
+    return `AparnaSeaFoods_Bill_${safeNum}.pdf`;
   }
 
   const pdfUri = await generateTransactionPdf(data);
@@ -517,23 +666,17 @@ export async function printTransactionPdf(data: FullTransactionPayload): Promise
   const html = buildCompleteTransactionHTML(data);
   if (Platform.OS === 'web') {
     const safeNum = data.bill.billNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
-    openWebPrintWindow(html, `MKFisheries_Bill_${safeNum}`);
+    openWebPrintWindow(html, `AparnaSeaFoods_Bill_${safeNum}`);
     return;
   }
   await Print.printAsync({ html });
 }
 
-/**
- * Generates a PNG screenshot of the complete transaction and shares it to WhatsApp.
- * - Mobile browser: opens native share sheet with the PNG image attached (tap WhatsApp).
- * - Desktop browser: downloads the PNG screenshot and opens WhatsApp Web.
- * - Native Expo Android: falls back to sharing the complete transaction PDF directly.
- */
 export async function shareScreenshotOnWhatsApp(
   data: FullTransactionPayload
 ): Promise<'shared' | 'downloaded' | 'pdf_shared'> {
   const safeNum = data.bill.billNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
-  const fileName = `MKFisheries_Bill_${safeNum}.png`;
+  const fileName = `AparnaSeaFoods_Bill_${safeNum}.png`;
 
   if (Platform.OS === 'web' && typeof document !== 'undefined') {
     const blob = await renderTransactionScreenshotBlob(data);
@@ -551,12 +694,10 @@ export async function shareScreenshotOnWhatsApp(
         });
         return 'shared';
       } catch (err) {
-        // Ignore user cancel; otherwise fall back to download
         if (err instanceof Error && err.name === 'AbortError') return 'shared';
       }
     }
 
-    // Desktop fallback: download PNG image + open WhatsApp Web
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -575,33 +716,31 @@ export async function shareScreenshotOnWhatsApp(
 
 export function buildShortTextSummary(data: FullTransactionPayload): string {
   const { bill, accountSummary, business } = data;
+  const todayAmt = accountSummary.billAmountPaise || bill.finalTransactionAmountPaise;
+  const totalBalance = accountSummary.openingBalancePaise + todayAmt;
+  const remainingBalance = totalBalance - accountSummary.paymentsReceivedPaise;
   return [
     `*${business.businessName}*`,
+    `GSTIN: ${business.gstin || '37AQFPM9201L1ZK'}`,
     `Bill #${bill.billNumber} | ${formatDisplayDate(bill.billDate)}`,
-    `To: ${bill.customerNameSnapshot}`,
-    `Vehicle: ${bill.vehicleNumber}`,
-    `Gross Wt: ${bill.totalGrossWeight.toFixed(1)} kg | Net Wt: ${bill.totalNetWeight.toFixed(1)} kg`,
+    `To: ${bill.customerNameSnapshot} | Vehicle: ${bill.vehicleNumber}`,
     `Product Amt: ${formatINR(bill.productAmountPaise)}`,
-    `Expenses: ${formatINR(bill.totalExpensesPaise)}`,
-    `Today's Total: ${formatINR(accountSummary.billAmountPaise || bill.finalTransactionAmountPaise)}`,
+    `${expenseFormulaLabel(bill.expenseTreatment)}: ${expenseSignedAmount(bill.totalExpensesPaise, bill.expenseTreatment)}`,
+    `*Today's Total: ${formatINR(todayAmt)}*`,
     `Previous Balance (O.B): ${formatINR(accountSummary.openingBalancePaise)}`,
-    `*Total Balance: ${formatINR(accountSummary.openingBalancePaise + (accountSummary.billAmountPaise || bill.finalTransactionAmountPaise))}*`,
-    `Amount Received Today: ${formatINR(accountSummary.paymentsReceivedPaise)}`,
-    `Remaining Balance: ${formatINR(accountSummary.openingBalancePaise + (accountSummary.billAmountPaise || bill.finalTransactionAmountPaise) - accountSummary.paymentsReceivedPaise)}`,
-    `Additional Interest: ${formatINR(accountSummary.interestAndAdjustmentsPaise)}`,
+    `*Total Balance: ${formatINR(totalBalance)}*`,
+    `Amount Received Today: −${formatINR(accountSummary.paymentsReceivedPaise)}`,
+    `Remaining Balance: ${formatINR(remainingBalance)}`,
+    `Additional Interest: +${formatINR(accountSummary.interestAndAdjustmentsPaise)}`,
     `*Final Balance: ${formatINR(accountSummary.closingBalancePaise)}*`,
   ].join('\n');
 }
 
 export async function shareViaWhatsAppText(data: FullTransactionPayload): Promise<void> {
   const text = encodeURIComponent(buildShortTextSummary(data));
-  const url = `https://wa.me/?text=${text}`;
-  await Linking.openURL(url);
+  await Linking.openURL(`https://wa.me/?text=${text}`);
 }
 
-/**
- * Generates an Excel-friendly CSV (UTF-8 with BOM so ₹ renders properly in Excel) and shares it.
- */
 export async function exportReportCsv(report: ReportSummaryResponse): Promise<string> {
   const headers = [
     'Bill Number',
@@ -635,7 +774,7 @@ export async function exportReportCsv(report: ReportSummaryResponse): Promise<st
 
   const csv = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
   const safeLabel = report.label.replace(/[^a-zA-Z0-9-_]/g, '_');
-  const fileUri = `${FileSystem.cacheDirectory}MKFisheries_Report_${safeLabel}.csv`;
+  const fileUri = `${FileSystem.cacheDirectory}AparnaSeaFoods_Report_${safeLabel}.csv`;
   await FileSystem.writeAsStringAsync(fileUri, csv, { encoding: FileSystem.EncodingType.UTF8 });
 
   if (await Sharing.isAvailableAsync()) {
@@ -668,25 +807,15 @@ export async function exportReportPdf(
 
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8" /><style>
     @page { size: A4; margin: 14mm; }
-    body { font-family: Arial, sans-serif; font-size: 11px; color: #10243B; }
-    h1 { color: #0F4C81; margin: 0 0 4px 0; }
-    .cards { display: flex; justify-content: space-between; margin: 14px 0; }
-    .card { border: 1px solid #D8E3EE; border-radius: 8px; padding: 8px 12px; width: 22%; background: #F8FBFF; }
-    .lbl { font-size: 9px; color: #5A7089; text-transform: uppercase; font-weight: 700; }
-    .val { font-size: 14px; font-weight: 700; color: #0F4C81; margin-top: 2px; }
+    body { font-family: Arial, sans-serif; font-size: 11px; color: #0C1E33; }
+    h1 { color: #0A2540; margin: 0 0 4px 0; }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-    th { background: #0F4C81; color: #fff; padding: 6px; text-align: left; font-size: 10px; }
-    td { border: 1px solid #D8E3EE; padding: 5px 6px; font-size: 10px; }
+    th { background: #0A2540; color: #F5E2AC; padding: 6px; text-align: left; font-size: 10px; }
+    td { border: 1px solid #E2E8F2; padding: 5px 6px; font-size: 10px; }
     .right { text-align: right; } .center { text-align: center; } .bold { font-weight: 700; }
   </style></head><body>
     <h1>${escapeHtml(businessName)} — ${escapeHtml(report.period.toUpperCase())} REPORT</h1>
     <div><strong>Period:</strong> ${escapeHtml(report.label)}</div>
-    <div class="cards">
-      <div class="card"><div class="lbl">Bills</div><div class="val">${report.totals.billCount}</div></div>
-      <div class="card"><div class="lbl">Net Weight</div><div class="val">${report.totals.totalNetWeight.toFixed(1)} kg</div></div>
-      <div class="card"><div class="lbl">Transaction Amt</div><div class="val">${formatINR(report.totals.transactionAmountPaise)}</div></div>
-      <div class="card"><div class="lbl">Payments Recd</div><div class="val">${formatINR(report.totals.paymentsReceivedPaise)}</div></div>
-    </div>
     <table>
       <thead><tr><th>Bill #</th><th>Date</th><th>Customer</th><th>Vehicle</th><th class="right">Net Wt</th><th class="right">Total Amt</th><th class="center">Status</th></tr></thead>
       <tbody>${billRows || '<tr><td colspan="7" class="center">No bills in this period</td></tr>'}</tbody>
@@ -701,7 +830,7 @@ export async function exportReportPdf(
 
 export async function shareJsonBackup(backupData: Record<string, unknown>): Promise<void> {
   const stamp = new Date().toISOString().slice(0, 10);
-  const uri = `${FileSystem.cacheDirectory}MKFisheries_Backup_${stamp}.json`;
+  const uri = `${FileSystem.cacheDirectory}AparnaSeaFoods_Backup_${stamp}.json`;
   await FileSystem.writeAsStringAsync(uri, JSON.stringify(backupData, null, 2), {
     encoding: FileSystem.EncodingType.UTF8,
   });

@@ -58,7 +58,7 @@ const billSchema = new Schema<IBill>(
     expenseTreatment: {
       type: String,
       enum: ['add', 'deduct', 'separate'],
-      default: 'add',
+      default: 'deduct',
     },
     finalTransactionAmountPaise: { type: Number, default: 0, validate: Number.isInteger },
     paidAmountPaise: { type: Number, default: 0, min: 0, validate: Number.isInteger },

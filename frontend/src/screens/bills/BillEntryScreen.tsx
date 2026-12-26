@@ -407,6 +407,9 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
             ))}
           </ScrollView>
 
+          <Text variant="labelSmall" style={{ color: palette.textSecondary, marginBottom: 4 }}>
+            ← Swipe table left/right to fill all columns →
+          </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator>
             <View style={[styles.sheetTable, { borderColor: palette.cardBorder }]}>
               {/* Header row matching physical M.K. Fisheries Bill of Supply */}
@@ -691,7 +694,7 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  content: { padding: 14, paddingBottom: 32 },
+  content: { padding: 12, paddingBottom: 36, maxWidth: 680, width: '100%', alignSelf: 'center' },
   card: {
     borderRadius: 16,
     borderWidth: 1,

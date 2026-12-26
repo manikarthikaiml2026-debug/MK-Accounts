@@ -369,7 +369,7 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route }) => {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
-  content: { padding: 14, paddingBottom: 32 },
+  content: { padding: 12, paddingBottom: 36, maxWidth: 680, width: '100%', alignSelf: 'center' },
   heroCard: { borderRadius: 18, padding: 18, marginBottom: 12 },
   heroStats: {
     flexDirection: 'row',

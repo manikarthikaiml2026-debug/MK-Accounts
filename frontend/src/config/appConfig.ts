@@ -26,12 +26,13 @@ export const APP_CONFIG = {
   appName:
     process.env.EXPO_PUBLIC_APP_NAME ||
     (Constants.expoConfig?.extra?.appName as string | undefined) ||
-    'Accounts',
+    'APARNA SEA FOODS',
   businessName:
     (Constants.expoConfig?.extra?.businessName as string | undefined) ||
-    'M.K. Fisheries',
-  businessSubtitle: 'Unit of M K Enterprises',
-  businessAddress: 'KARWAR - 581 301.',
+    'APARNA SEA FOODS',
+  businessSubtitle: '',
+  businessAddress: '',
+  gstin: (Constants.expoConfig?.extra?.gstin as string | undefined) || '37AQFPM9201L1ZK',
   apiUrl: (process.env.EXPO_PUBLIC_API_URL || resolveDefaultApiUrl()).replace(/\/+$/, ''),
   requestTimeoutMs: 15000,
 };

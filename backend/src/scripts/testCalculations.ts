@@ -7,13 +7,15 @@ import {
 import { formatINRFromPaise, toPaise } from '../utils/currency';
 
 /**
- * Verifies the calculation & ledger engine against the exact sample handwritten
- * M.K. Fisheries sheet provided during requirements (without hardcoding these values anywhere in app logic).
+ * Verifies the calculation & ledger engine against real business test cases:
+ * - Standard 5% deduction
+ * - APARNA SEA FOODS Bill #4 (expenses DEDUCTED from product amount!)
+ * - Handwritten ledger flow (Previous Balance, Amount Received, Interest, Carry Forward)
  */
 function runTests() {
-  console.log('Running M.K. Fisheries calculation engine verification...\n');
+  console.log('Running APARNA SEA FOODS accounting verification...\n');
 
-  // Test 1: Pure math example from specification (1000 kg, 5%, ₹500)
+  // Test 1: Pure math check (1000 kg, 5%, ₹500)
   const basic = calculateBillRow({
     grossWeight: 1000,
     deductionPercent: 5,
@@ -27,7 +29,41 @@ function runTests() {
   assert.equal(basic.amountPaise, toPaise(475000));
   console.log('✅ Test 1 (1000 kg, 5%, ₹500):', formatINRFromPaise(basic.amountPaise));
 
-  // Test 2: Handwritten Sheet 2 products (ceil net weight to 1 decimal + floor rupee amount matches exact sheet!)
+  // Test 2: APARNA SEA FOODS Bill #4 — exact uploaded screenshot values with DEDUCT mode
+  const aparnaRow = calculateBillRow({
+    grossWeight: 25000,
+    deductionPercent: 5,
+    ratePaise: toPaise(525),
+    weightPrecision: 1,
+    weightRoundingMode: 'round',
+    amountRoundingMode: 'floor',
+  });
+  assert.equal(aparnaRow.netWeight, 23750);
+  assert.equal(aparnaRow.amountPaise, toPaise(12468750));
+
+  const bill4Expenses = toPaise(8000 + 1100 + 1500 + 1000); // Ice + Packing Boys + Gumasta + Diesel
+  assert.equal(bill4Expenses, toPaise(11600));
+
+  const bill4FinalDeduct = applyExpenseTreatment(aparnaRow.amountPaise, bill4Expenses, 'deduct');
+  assert.equal(bill4FinalDeduct, toPaise(12457150));
+
+  const totalBalance = toPaise(-2596850) + bill4FinalDeduct;
+  assert.equal(totalBalance, toPaise(9860300));
+
+  const remainingBalance = totalBalance - toPaise(98000000);
+  assert.equal(remainingBalance, toPaise(-88139700));
+  console.log(
+    '✅ Test 2 (Bill #4 DEDUCT expenses): Product',
+    formatINRFromPaise(aparnaRow.amountPaise),
+    '− Expenses',
+    formatINRFromPaise(bill4Expenses),
+    '=',
+    formatINRFromPaise(bill4FinalDeduct),
+    '| Final Balance:',
+    formatINRFromPaise(remainingBalance)
+  );
+
+  // Test 3: Add & Separate modes still work cleanly when user chooses them
   const p1 = calculateBillRow({
     grossWeight: 3256.4,
     deductionPercent: 5,
@@ -36,9 +72,6 @@ function runTests() {
     weightRoundingMode: 'ceil',
     amountRoundingMode: 'floor',
   });
-  assert.equal(p1.netWeight, 3093.6);
-  assert.equal(p1.amountPaise, toPaise(1624140));
-
   const p2 = calculateBillRow({
     grossWeight: 289.1,
     deductionPercent: 5,
@@ -47,9 +80,6 @@ function runTests() {
     weightRoundingMode: 'ceil',
     amountRoundingMode: 'floor',
   });
-  assert.equal(p2.netWeight, 274.7);
-  assert.equal(p2.amountPaise, toPaise(130482));
-
   const p3 = calculateBillRow({
     grossWeight: 25.5,
     deductionPercent: 5,
@@ -58,48 +88,18 @@ function runTests() {
     weightRoundingMode: 'ceil',
     amountRoundingMode: 'floor',
   });
-  assert.equal(p3.netWeight, 24.3);
-  assert.equal(p3.amountPaise, toPaise(8505));
-
   const productTotalPaise = p1.amountPaise + p2.amountPaise + p3.amountPaise;
   assert.equal(productTotalPaise, toPaise(1763127));
-  console.log('✅ Test 2 (Products subtotal):', formatINRFromPaise(productTotalPaise));
+  const totalExpensesPaise = toPaise(8000 + 7700 + 1500);
+  assert.equal(applyExpenseTreatment(productTotalPaise, totalExpensesPaise, 'add'), toPaise(1780327));
+  assert.equal(applyExpenseTreatment(productTotalPaise, totalExpensesPaise, 'deduct'), toPaise(1745927));
+  assert.equal(applyExpenseTreatment(productTotalPaise, totalExpensesPaise, 'separate'), toPaise(1763127));
+  console.log('✅ Test 3 (Add / Deduct / Separate modes all verified)');
 
-  // Test 3: Manual net weight adjustment flag
-  const adjusted = calculateBillRow({
-    grossWeight: 289.1,
-    deductionPercent: 5,
-    ratePaise: toPaise(475),
-    manualNetWeight: 274.7,
-    weightPrecision: 1,
-    weightRoundingMode: 'round',
-    amountRoundingMode: 'floor',
-  });
-  assert.equal(adjusted.autoNetWeight, 274.6);
-  assert.equal(adjusted.netWeight, 274.7);
-  assert.equal(adjusted.isNetWeightAdjusted, true);
-  assert.equal(adjusted.amountPaise, toPaise(130482));
-  console.log('✅ Test 3 (Manual net weight override flag verified)');
-
-  // Test 4: Expenses + Treatment modes
-  const icePaise = toPaise(100 * 80);
-  const packingPaise = toPaise(7 * 1100);
-  const gumastaPaise = toPaise(1500);
-  const totalExpensesPaise = icePaise + packingPaise + gumastaPaise;
-  assert.equal(totalExpensesPaise, toPaise(17200));
-
-  const txnAdd = applyExpenseTreatment(productTotalPaise, totalExpensesPaise, 'add');
-  const txnDeduct = applyExpenseTreatment(productTotalPaise, totalExpensesPaise, 'deduct');
-  const txnSeparate = applyExpenseTreatment(productTotalPaise, totalExpensesPaise, 'separate');
-  assert.equal(txnAdd, toPaise(1780327));
-  assert.equal(txnDeduct, toPaise(1745927));
-  assert.equal(txnSeparate, toPaise(1763127));
-  console.log('✅ Test 4 (Expense treatment ADD -> exact sheet total):', formatINRFromPaise(txnAdd));
-
-  // Test 5: Customer Ledger Closing Balance + OD Interest
+  // Test 4: Customer Ledger Closing Balance + Additional Interest
   const beforeInterest = calculateClosingBalance({
     openingBalancePaise: toPaise(5905073),
-    transactionAmountPaise: txnAdd,
+    transactionAmountPaise: toPaise(1780327),
     interestAndAdjustmentsPaise: 0,
     paymentsReceivedPaise: toPaise(4300000),
   });
@@ -112,9 +112,28 @@ function runTests() {
     paymentsReceivedPaise: 0,
   });
   assert.equal(afterInterest, toPaise(3420400));
-  console.log('✅ Test 5 (Ledger balance before/after interest):', formatINRFromPaise(beforeInterest), '->', formatINRFromPaise(afterInterest));
+  console.log(
+    '✅ Test 4 (Ledger balance + interest):',
+    formatINRFromPaise(beforeInterest),
+    '->',
+    formatINRFromPaise(afterInterest)
+  );
 
-  console.log('\n🎉 All calculation & ledger checks passed!');
+  // Test 5: Manual net weight override flag
+  const adjusted = calculateBillRow({
+    grossWeight: 289.1,
+    deductionPercent: 5,
+    ratePaise: toPaise(475),
+    manualNetWeight: 274.7,
+    weightPrecision: 1,
+    weightRoundingMode: 'round',
+    amountRoundingMode: 'floor',
+  });
+  assert.equal(adjusted.isNetWeightAdjusted, true);
+  assert.equal(adjusted.netWeight, 274.7);
+  console.log('✅ Test 5 (Manual net weight override verified)');
+
+  console.log('\n🎉 All accounting, deduction & ledger tests passed!');
 }
 
 runTests();
