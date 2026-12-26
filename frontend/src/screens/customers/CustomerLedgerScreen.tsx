@@ -14,6 +14,7 @@ import {
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { customersApi, paymentsApi } from '../../api/customersApi';
 import { getApiErrorMessage } from '../../api/client';
+import { AnimatedLoader } from '../../components/AnimatedLoader';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { useAppTheme } from '../../context/ThemeContext';
 import type { RootStackParamList } from '../../navigation/types';
@@ -132,10 +133,12 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route }) => {
   };
 
   if (loading || !ledger) {
-    return (
+    return errorMsg ? (
       <View style={[styles.center, { backgroundColor: palette.background }]}>
-        {errorMsg ? <ErrorBanner message={errorMsg} onRetry={() => void load()} /> : <ActivityIndicator size="large" />}
+        <ErrorBanner message={errorMsg} onRetry={() => void load()} />
       </View>
+    ) : (
+      <AnimatedLoader message="Loading customer ledger..." />
     );
   }
 

@@ -17,12 +17,14 @@ import {
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { billsApi } from '../../api/billsApi';
 import { getApiErrorMessage } from '../../api/client';
+import { AnimatedLoader } from '../../components/AnimatedLoader';
 import { BillStepper } from '../../components/BillStepper';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { useSettings } from '../../context/SettingsContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import type { RootStackParamList } from '../../navigation/types';
-import type { BillRecord, RoundingMode } from '../../types/api';
+import type { BillRecord, FullTransactionPayload, RoundingMode } from '../../types/api';
+import { billSessionCache } from '../../utils/billSessionCache';
 import { previewCalcRow, rupeesToPaise } from '../../utils/calculation';
 import { formatDisplayDate, formatINR } from '../../utils/format';
 
@@ -60,11 +62,8 @@ export const BillCalculationScreen: React.FC<Props> = ({ route, navigation }) =>
   );
   const [rows, setRows] = useState<EditableCalcRow[]>([]);
 
-  const loadBill = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
-    try {
-      const full = await billsApi.getById(billId);
+  const applyPayload = useCallback(
+    (full: FullTransactionPayload) => {
       setBill(full.bill);
       const calc = full.calculation;
       const defaultDed = calc?.defaultDeductionPercent ?? settings?.defaultDeductionPercent ?? 5;
@@ -73,7 +72,6 @@ export const BillCalculationScreen: React.FC<Props> = ({ route, navigation }) =>
       setWeightRounding(calc?.weightRoundingMode || settings?.weightRoundingMode || 'round');
       setAmountRounding(calc?.amountRoundingMode || settings?.amountRoundingMode || 'floor');
 
-      // Always pull particulars & gross weights automatically from Page 1 BillItems!
       const mergedRows: EditableCalcRow[] = full.items.map((item, idx) => {
         const existingRow = calc?.rows.find(
           (r) =>
@@ -92,12 +90,28 @@ export const BillCalculationScreen: React.FC<Props> = ({ route, navigation }) =>
         };
       });
       setRows(mergedRows);
+    },
+    [settings]
+  );
+
+  const loadBill = useCallback(async () => {
+    const cached = billSessionCache.get(billId);
+    if (cached) {
+      applyPayload(cached);
+      setLoading(false);
+      return; // Instant 0ms step transition!
+    }
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const full = await billsApi.getById(billId);
+      applyPayload(full);
     } catch (err) {
       setErrorMsg(getApiErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, [billId, settings]);
+  }, [applyPayload, billId]);
 
   useEffect(() => {
     void loadBill();
@@ -174,11 +188,7 @@ export const BillCalculationScreen: React.FC<Props> = ({ route, navigation }) =>
   const savedRates = settings?.savedRates || [525, 475, 350];
 
   if (loading) {
-    return (
-      <View style={[styles.center, { backgroundColor: palette.background }]}>
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <AnimatedLoader message="Loading weight & rate..." />;
   }
 
   return (

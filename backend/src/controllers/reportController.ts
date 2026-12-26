@@ -1,6 +1,7 @@
 import { Response, NextFunction } from 'express';
 import {
   AccountLedger,
+  AuditLog,
   Bill,
   BillItem,
   Calculation,
@@ -9,6 +10,7 @@ import {
   Payment,
   Settings,
 } from '../models';
+import { AppError } from '../utils/appError';
 import type { AuthRequest } from '../middleware/auth';
 import { resolveDateRange } from '../utils/dateRange';
 
@@ -247,6 +249,63 @@ export async function getReportSummary(req: AuthRequest, res: Response, next: Ne
 /**
  * GET /api/backup/export (Admin only) — Full JSON snapshot of business collections for cloud backup
  */
+/**
+ * POST /api/reports/reset-data (Admin only, requires confirmText: "DELETE_ALL_DATA")
+ * Wipes all business records while preserving owner login accounts and APARNA SEA FOODS settings.
+ */
+export async function resetBusinessData(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    if (req.body?.confirmText !== 'DELETE_ALL_DATA') {
+      throw new AppError(
+        'Confirmation text DELETE_ALL_DATA is required to clear all business records.',
+        400,
+        'CONFIRM_REQUIRED'
+      );
+    }
+
+    const [
+      customers,
+      bills,
+      billItems,
+      calculations,
+      expenses,
+      payments,
+      accountLedger,
+      auditLogs,
+    ] = await Promise.all([
+      Customer.deleteMany({}),
+      Bill.deleteMany({}),
+      BillItem.deleteMany({}),
+      Calculation.deleteMany({}),
+      Expense.deleteMany({}),
+      Payment.deleteMany({}),
+      AccountLedger.deleteMany({}),
+      AuditLog.deleteMany({}),
+    ]);
+
+    await Settings.updateOne({ key: 'global' }, { $set: { nextBillSequence: 1 } });
+
+    res.json({
+      success: true,
+      data: {
+        message: 'All business data deleted cleanly. Owner login and settings preserved.',
+        deleted: {
+          customers: customers.deletedCount,
+          bills: bills.deletedCount,
+          billItems: billItems.deletedCount,
+          calculations: calculations.deletedCount,
+          expenses: expenses.deletedCount,
+          payments: payments.deletedCount,
+          accountLedger: accountLedger.deletedCount,
+          auditLogs: auditLogs.deletedCount,
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function exportBackup(_req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
   try {
     const [customers, bills, billItems, calculations, expenses, payments, ledger, settings] =

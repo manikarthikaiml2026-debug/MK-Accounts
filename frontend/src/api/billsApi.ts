@@ -7,10 +7,16 @@ import type {
   FullTransactionPayload,
   RoundingMode,
 } from '../types/api';
+import { billSessionCache } from '../utils/billSessionCache';
 
 export interface BillListResponse {
   items: BillRecord[];
   pagination: { page: number; limit: number; total: number; pages: number };
+}
+
+function cacheAndReturn(payload: FullTransactionPayload): FullTransactionPayload {
+  billSessionCache.set(payload);
+  return payload;
 }
 
 export const billsApi = {
@@ -37,7 +43,7 @@ export const billsApi = {
 
   async getById(id: string): Promise<FullTransactionPayload> {
     const res = await apiClient.get<ApiResponse<FullTransactionPayload>>(`/bills/${id}`);
-    return res.data.data;
+    return cacheAndReturn(res.data.data);
   },
 
   async create(payload: {
@@ -59,7 +65,7 @@ export const billsApi = {
     clientRequestId?: string;
   }): Promise<FullTransactionPayload> {
     const res = await apiClient.post<ApiResponse<FullTransactionPayload>>('/bills', payload);
-    return res.data.data;
+    return cacheAndReturn(res.data.data);
   },
 
   async update(
@@ -84,7 +90,7 @@ export const billsApi = {
     }
   ): Promise<FullTransactionPayload> {
     const res = await apiClient.put<ApiResponse<FullTransactionPayload>>(`/bills/${id}`, payload);
-    return res.data.data;
+    return cacheAndReturn(res.data.data);
   },
 
   async saveCalculation(
@@ -111,7 +117,7 @@ export const billsApi = {
       `/bills/${id}/calculation`,
       payload
     );
-    return res.data.data;
+    return cacheAndReturn(res.data.data);
   },
 
   async saveExpenses(
@@ -134,7 +140,7 @@ export const billsApi = {
       `/bills/${id}/expenses`,
       payload
     );
-    return res.data.data;
+    return cacheAndReturn(res.data.data);
   },
 
   async finalize(id: string, lock = false): Promise<FullTransactionPayload> {
@@ -142,7 +148,7 @@ export const billsApi = {
       `/bills/${id}/finalize`,
       { lock }
     );
-    return res.data.data;
+    return cacheAndReturn(res.data.data);
   },
 
   async toggleLock(id: string, locked: boolean, reason?: string): Promise<FullTransactionPayload> {
@@ -150,15 +156,16 @@ export const billsApi = {
       locked,
       reason,
     });
-    return res.data.data;
+    return cacheAndReturn(res.data.data);
   },
 
   async duplicate(id: string): Promise<FullTransactionPayload> {
     const res = await apiClient.post<ApiResponse<FullTransactionPayload>>(`/bills/${id}/duplicate`);
-    return res.data.data;
+    return cacheAndReturn(res.data.data);
   },
 
   async deleteOrCancel(id: string, reason?: string): Promise<void> {
     await apiClient.delete(`/bills/${id}`, { data: { reason } });
+    billSessionCache.invalidate(id);
   },
 };

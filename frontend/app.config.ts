@@ -12,16 +12,24 @@ const config: ExpoConfig = {
   version: '1.0.0',
   platforms: ['ios', 'android', 'web'],
   orientation: 'portrait',
+  icon: './assets/logo.jpg',
   userInterfaceStyle: 'automatic',
   newArchEnabled: false,
+  splash: {
+    image: './assets/logo.jpg',
+    resizeMode: 'contain',
+    backgroundColor: '#061A2E',
+  },
   web: {
     bundler: 'metro',
     output: 'single',
+    favicon: './assets/logo.jpg',
   },
   android: {
     package: 'com.aparnaseafoods.accounts',
     versionCode: 1,
     adaptiveIcon: {
+      foregroundImage: './assets/logo.jpg',
       backgroundColor: '#0A2540',
     },
   },

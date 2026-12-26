@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -7,7 +8,6 @@ import {
   View,
 } from 'react-native';
 import { Button, HelperText, Text, TextInput } from 'react-native-paper';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -15,6 +15,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import { getApiErrorMessage } from '../../api/client';
+import { APP_LOGO } from '../../components/AnimatedLoader';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { FadeSlideIn } from '../../components/FadeSlideIn';
 
@@ -98,7 +99,7 @@ export const LoginScreen: React.FC = () => {
           <FadeSlideIn delay={0} offsetY={-12}>
             <View style={styles.brandHeader}>
               <View style={[styles.logoCircle, { borderColor: palette.gold }]}>
-                <MaterialCommunityIcons name="crown-outline" size={38} color={palette.goldLight} />
+                <Image source={APP_LOGO} style={styles.logoImg} resizeMode="cover" />
               </View>
               <Text variant="headlineLarge" style={styles.appTitle}>
                 {appName}
@@ -276,15 +277,18 @@ const styles = StyleSheet.create({
   innerWrap: { width: '100%', maxWidth: 440, alignSelf: 'center' },
   brandHeader: { alignItems: 'center', marginBottom: 26 },
   logoCircle: {
-    width: 78,
-    height: 78,
-    borderRadius: 24,
-    borderWidth: 2,
-    backgroundColor: 'rgba(197, 155, 59, 0.14)',
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    borderWidth: 2.5,
+    backgroundColor: '#121212',
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
+    elevation: 6,
   },
+  logoImg: { width: '100%', height: '100%' },
   appTitle: { color: '#FFFFFF', fontSize: 34, fontWeight: '800', letterSpacing: -0.5 },
   businessName: { fontSize: 13.5, fontWeight: '800', letterSpacing: 2.2, marginTop: 4 },
   businessMeta: { color: 'rgba(255,255,255,0.72)', marginTop: 4, textAlign: 'center' },

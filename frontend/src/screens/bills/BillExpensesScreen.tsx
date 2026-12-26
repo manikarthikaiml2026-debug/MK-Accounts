@@ -19,12 +19,14 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { billsApi } from '../../api/billsApi';
 import { customersApi, paymentsApi } from '../../api/customersApi';
 import { getApiErrorMessage } from '../../api/client';
+import { AnimatedLoader } from '../../components/AnimatedLoader';
 import { BillStepper } from '../../components/BillStepper';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { useSettings } from '../../context/SettingsContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import type { RootStackParamList } from '../../navigation/types';
-import type { ExpenseTreatment, PaymentMethod } from '../../types/api';
+import type { ExpenseTreatment, FullTransactionPayload, PaymentMethod } from '../../types/api';
+import { billSessionCache } from '../../utils/billSessionCache';
 import {
   applyExpenseTreatment,
   makeClientRequestId,
@@ -89,11 +91,8 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
   // Unlimited Additional Expenses
   const [extras, setExtras] = useState<ExtraExpenseRow[]>([]);
 
-  const loadBill = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
-    try {
-      const full = await billsApi.getById(billId);
+  const applyPayload = useCallback(
+    (full: FullTransactionPayload) => {
       setBillNumber(full.bill.billNumber);
       const cId =
         typeof full.bill.customerId === 'object' ? full.bill.customerId._id : full.bill.customerId;
@@ -135,12 +134,28 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
             description: e.description || '',
           }))
       );
+    },
+    [settings]
+  );
+
+  const loadBill = useCallback(async () => {
+    const cached = billSessionCache.get(billId);
+    if (cached) {
+      applyPayload(cached);
+      setLoading(false);
+      return; // Instant 0ms step transition!
+    }
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const full = await billsApi.getById(billId);
+      applyPayload(full);
     } catch (err) {
       setErrorMsg(getApiErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, [billId, settings]);
+  }, [applyPayload, billId]);
 
   useEffect(() => {
     void loadBill();
@@ -260,8 +275,8 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
         setAdditionalInterestInput('');
       }
 
-      // Refresh exact balance & payments from backend when staying on page
-      if (!proceed) {
+      // Always refresh cached bill summary when proceeding so Step 4 shows updated payment & interest instantly!
+      if (newAmountReceivedPaise > 0 || (additionalInterestInput.trim() !== '' && enteredInterestPaise > 0)) {
         const refreshed = await billsApi.getById(billId);
         setPreviousBalancePaise(refreshed.accountSummary.openingBalancePaise);
         setAlreadyPaidOnBillPaise(refreshed.accountSummary.paymentsReceivedPaise);
@@ -281,11 +296,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
   };
 
   if (loading) {
-    return (
-      <View style={[styles.center, { backgroundColor: palette.background }]}>
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <AnimatedLoader message="Loading expenses..." />;
   }
 
   return (

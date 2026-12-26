@@ -6,6 +6,7 @@ import { Text } from 'react-native-paper';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { useAppTheme } from '../context/ThemeContext';
+import { AnimatedLoader } from '../components/AnimatedLoader';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
 import { BillEntryScreen } from '../screens/bills/BillEntryScreen';
@@ -26,31 +27,7 @@ export const RootNavigator: React.FC = () => {
   const { isDark, palette } = useAppTheme();
 
   if (isBootstrapping) {
-    return (
-      <View style={[styles.splash, { backgroundColor: palette.primaryDark }]}>
-        <View
-          style={{
-            width: 68,
-            height: 68,
-            borderRadius: 22,
-            borderWidth: 2,
-            borderColor: palette.gold,
-            backgroundColor: 'rgba(197, 155, 59, 0.16)',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: 16,
-          }}
-        >
-          <ActivityIndicator size="small" color={palette.goldLight} />
-        </View>
-        <Text variant="headlineMedium" style={styles.splashTitle}>
-          {appName}
-        </Text>
-        <Text style={[styles.splashSubtitle, { color: palette.goldLight }]}>
-          {businessName.toUpperCase()}
-        </Text>
-      </View>
-    );
+    return <AnimatedLoader fullScreen dark message="Preparing your accounts..." />;
   }
 
   const navTheme = isDark

@@ -1,9 +1,39 @@
 import * as FileSystem from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { Linking, Platform } from 'react-native';
+import { Image as RNImage, Linking, Platform } from 'react-native';
 import type { ExpenseTreatment, FullTransactionPayload, ReportSummaryResponse } from '../types/api';
 import { formatDisplayDate, formatINR } from './format';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const APP_LOGO_ASSET = require('../../assets/logo.jpg');
+let cachedWebLogoImg: HTMLImageElement | null = null;
+
+function getLogoUri(): string {
+  try {
+    const resolved = RNImage.resolveAssetSource(APP_LOGO_ASSET);
+    return resolved?.uri || '';
+  } catch {
+    return '';
+  }
+}
+
+async function loadCachedLogoImage(): Promise<HTMLImageElement | null> {
+  if (cachedWebLogoImg) return cachedWebLogoImg;
+  if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
+  const src = getLogoUri();
+  if (!src) return null;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      cachedWebLogoImg = img;
+      resolve(img);
+    };
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
 
 function escapeHtml(text: unknown): string {
   return String(text ?? '')
@@ -340,50 +370,63 @@ async function renderTransactionScreenshotBlob(data: FullTransactionPayload): Pr
   // Clean pearl background + subtle royal outer border
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, width, totalH);
-  ctx.strokeStyle = '#D6C08E';
+  ctx.strokeStyle = '#C59B3B';
   ctx.lineWidth = 2;
   ctx.strokeRect(8, 8, width - 16, totalH - 16);
 
-  // Deep Royal Navy Header
-  ctx.fillStyle = '#0A2540';
+  // Deep Royal Maritime Navy Header (harmonized with APARNA SEAFOODS logo)
+  ctx.fillStyle = '#081F35';
   ctx.fillRect(9, 9, width - 18, 122);
-  // Gold bottom accent strip
+  // Teal + Gold dual accent strip
+  ctx.fillStyle = '#1B8A9E';
+  ctx.fillRect(9, 128, width - 18, 3);
   ctx.fillStyle = '#C59B3B';
-  ctx.fillRect(9, 131, width - 18, 5);
+  ctx.fillRect(9, 131, width - 18, 4);
 
   ctx.font = '700 12px Arial, sans-serif';
   ctx.fillStyle = '#E3C572';
   ctx.textAlign = 'left';
-  ctx.fillText(`GSTIN: ${business.gstin || '37AQFPM9201L1ZK'}`, pad, 32);
+  ctx.fillText(`GSTIN: ${business.gstin || '37AQFPM9201L1ZK'}`, pad, 30);
   ctx.textAlign = 'right';
   ctx.fillText(
     business.contactPhone ? `MOB: ${business.contactPhone}` : `BILL #${bill.billNumber}`,
     width - pad,
-    32
+    30
   );
 
-  // Royal Gold Crest box
-  ctx.fillStyle = 'rgba(197, 155, 59, 0.16)';
-  ctx.strokeStyle = '#C59B3B';
-  ctx.lineWidth = 1.5;
-  ctx.fillRect(width / 2 - 18, 38, 36, 28);
-  ctx.strokeRect(width / 2 - 18, 38, 36, 28);
-  ctx.fillStyle = '#E3C572';
-  ctx.textAlign = 'center';
-  ctx.font = '700 17px Arial, sans-serif';
-  ctx.fillText('♛', width / 2, 58);
+  // Draw real circular APARNA SEAFOODS logo if loaded (cached in memory for instant share!)
+  const logoImg = await loadCachedLogoImage();
+  if (logoImg) {
+    const cx = width / 2 - 178;
+    const cy = 78;
+    const r = 34;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(logoImg, cx - r, cy - r, r * 2, r * 2);
+    ctx.restore();
+    ctx.strokeStyle = '#C59B3B';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
-  // Brand Name
+  // Brand Name (clean, balanced, royal)
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 28px Arial, sans-serif';
-  ctx.fillText(business.businessName.toUpperCase(), width / 2, 92);
+  ctx.textAlign = 'center';
+  ctx.font = '800 30px Arial, sans-serif';
+  ctx.fillText(business.businessName.toUpperCase(), width / 2 + (logoImg ? 18 : 0), 78);
 
-  // Doc Pill
-  ctx.fillStyle = 'rgba(197,155,59,0.22)';
-  ctx.fillRect(width / 2 - 150, 102, 300, 20);
+  // Subtle subtitle pill
+  const pillX = width / 2 + (logoImg ? 18 : 0) - 138;
+  ctx.fillStyle = 'rgba(27, 138, 158, 0.28)';
+  ctx.fillRect(pillX, 90, 276, 22);
   ctx.fillStyle = '#F5E2AC';
-  ctx.font = '700 10px Arial, sans-serif';
-  ctx.fillText('BILL OF SUPPLY & ACCOUNT STATEMENT', width / 2, 116);
+  ctx.font = '700 10.5px Arial, sans-serif';
+  ctx.fillText('BILL OF SUPPLY & ACCOUNT STATEMENT', pillX + 138, 105);
 
   let y = 160;
 

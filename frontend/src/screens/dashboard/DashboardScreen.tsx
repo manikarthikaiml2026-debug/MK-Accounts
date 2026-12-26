@@ -1,10 +1,11 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, IconButton, Snackbar, Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { APP_LOGO } from '../../components/AnimatedLoader';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { FadeSlideIn } from '../../components/FadeSlideIn';
 import { useAuth } from '../../context/AuthContext';
@@ -159,7 +160,7 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
       <View style={[styles.header, { backgroundColor: palette.primaryDark }]}>
         <View style={styles.brandRow}>
           <View style={[styles.crest, { borderColor: palette.gold }]}>
-            <MaterialCommunityIcons name="crown-outline" size={24} color={palette.goldLight} />
+            <Image source={APP_LOGO} style={styles.crestImg} resizeMode="cover" />
           </View>
           <View style={styles.headerLeft}>
             <Text variant="headlineMedium" style={styles.headerAppName}>
@@ -322,15 +323,17 @@ const styles = StyleSheet.create({
   },
   brandRow: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   crest: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    backgroundColor: 'rgba(197, 155, 59, 0.14)',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 2,
+    backgroundColor: '#121212',
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 13,
   },
+  crestImg: { width: '100%', height: '100%' },
   headerLeft: { flex: 1 },
   headerAppName: { color: '#FFFFFF', fontSize: 25, fontWeight: '800', letterSpacing: -0.4 },
   headerSubtitle: { fontSize: 11.5, fontWeight: '700', letterSpacing: 1.4, marginTop: 1 },

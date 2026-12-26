@@ -224,36 +224,33 @@ export async function getCustomerBalanceBeforeBill(params: {
 
     billAmountPaise = entries[billIdx].debitPaise - entries[billIdx].creditPaise;
 
-    // Payments & interest/adjustments tied to this bill OR on the same day after the bill
+    // Payments & interest/adjustments strictly tied to this bill (or unlinked entries on the same day)
+    // so two bills for the SAME customer on the same day never double-count each other's payments.
     for (let i = billIdx + 1; i < entries.length; i++) {
       const e = entries[i];
-      const linkedToThisBill = Boolean(
-        targetBillIdStr && e.billId && e.billId.toString() === targetBillIdStr
-      );
-      const sameDay = dayKey(e.entryDate) === targetDay;
+      const entryBillIdStr = e.billId ? e.billId.toString() : null;
+      const linkedToThisBill = Boolean(targetBillIdStr && entryBillIdStr === targetBillIdStr);
+      const unlinkedSameDay = !entryBillIdStr && dayKey(e.entryDate) === targetDay;
 
-      if (e.entryType === 'payment' && (linkedToThisBill || sameDay)) {
+      if (e.entryType === 'payment' && (linkedToThisBill || unlinkedSameDay)) {
         paymentsReceivedPaise += e.creditPaise - e.debitPaise;
-      } else if ((e.entryType === 'interest' || e.entryType === 'adjustment') && (linkedToThisBill || sameDay)) {
+      } else if ((e.entryType === 'interest' || e.entryType === 'adjustment') && (linkedToThisBill || unlinkedSameDay)) {
         interestAndAdjustmentsPaise += e.debitPaise - e.creditPaise;
       }
     }
   } else {
     // Bill not yet finalized in ledger: separate out any payments & interest already entered for this bill
     for (const e of entries) {
-      const linkedToThisBill = Boolean(
-        targetBillIdStr && e.billId && e.billId.toString() === targetBillIdStr
-      );
+      const entryBillIdStr = e.billId ? e.billId.toString() : null;
+      const linkedToThisBill = Boolean(targetBillIdStr && entryBillIdStr === targetBillIdStr);
+      const unlinkedSameDay = !entryBillIdStr && dayKey(e.entryDate) === targetDay;
+
       if (e.entryType === 'payment' && linkedToThisBill) {
         paymentsReceivedPaise += e.creditPaise - e.debitPaise;
-      } else if ((e.entryType === 'interest' || e.entryType === 'adjustment') && linkedToThisBill) {
+      } else if ((e.entryType === 'interest' || e.entryType === 'adjustment') && (linkedToThisBill || unlinkedSameDay)) {
         interestAndAdjustmentsPaise += e.debitPaise - e.creditPaise;
       } else if (dayKey(e.entryDate) <= targetDay) {
-        if ((e.entryType === 'interest' || e.entryType === 'adjustment') && dayKey(e.entryDate) === targetDay) {
-          interestAndAdjustmentsPaise += e.debitPaise - e.creditPaise;
-        } else {
-          openingBalancePaise += e.debitPaise - e.creditPaise;
-        }
+        openingBalancePaise += e.debitPaise - e.creditPaise;
       }
     }
 

@@ -23,6 +23,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { billsApi } from '../../api/billsApi';
 import { customersApi } from '../../api/customersApi';
 import { getApiErrorMessage } from '../../api/client';
+import { AnimatedLoader } from '../../components/AnimatedLoader';
 import { BillStepper } from '../../components/BillStepper';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { useSettings } from '../../context/SettingsContext';
@@ -290,11 +291,7 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
   const quickParticulars = settings?.savedParticulars || ['3-5 kg', '1 kg', '½ kg'];
 
   if (loading) {
-    return (
-      <View style={[styles.center, { backgroundColor: palette.background }]}>
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <AnimatedLoader message="Loading bill form..." />;
   }
 
   return (

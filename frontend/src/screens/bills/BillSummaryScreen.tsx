@@ -11,12 +11,14 @@ import {
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { billsApi } from '../../api/billsApi';
 import { getApiErrorMessage } from '../../api/client';
+import { AnimatedLoader } from '../../components/AnimatedLoader';
 import { BillStepper } from '../../components/BillStepper';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import type { RootStackParamList } from '../../navigation/types';
 import type { FullTransactionPayload } from '../../types/api';
+import { billSessionCache } from '../../utils/billSessionCache';
 import { formatDisplayDate, formatINR } from '../../utils/format';
 import {
   generateTransactionPdf,
@@ -39,6 +41,12 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
   const [snackMsg, setSnackMsg] = useState('');
 
   const load = useCallback(async () => {
+    const cached = billSessionCache.get(billId);
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+      return; // Instant 0ms render!
+    }
     setLoading(true);
     setErrorMsg('');
     try {
@@ -124,10 +132,12 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
   };
 
   if (loading || !data) {
-    return (
+    return errorMsg ? (
       <View style={[styles.center, { backgroundColor: palette.background }]}>
-        {errorMsg ? <ErrorBanner message={errorMsg} onRetry={() => void load()} /> : <ActivityIndicator size="large" />}
+        <ErrorBanner message={errorMsg} onRetry={() => void load()} />
       </View>
+    ) : (
+      <AnimatedLoader message="Loading bill summary..." />
     );
   }
 
