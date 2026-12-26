@@ -247,9 +247,17 @@ export async function getCustomerBalanceBeforeBill(params: {
 
   if (billIdx >= 0) {
     // Everything strictly before this bill's ledger row (excluding entries tied to this bill) = Previous Balance
+    const finalizedBillIds = new Set(
+      entries
+        .filter((e) => e.entryType === 'bill' && e.billId)
+        .map((e) => e.billId!.toString())
+    );
+    const otherOrphanBillIds = new Set<string>();
+
     for (let i = 0; i < billIdx; i++) {
       const e = entries[i];
-      if (targetBillIdStr && e.billId && e.billId.toString() === targetBillIdStr) {
+      const entryBillIdStr = e.billId ? e.billId.toString() : null;
+      if (targetBillIdStr && entryBillIdStr === targetBillIdStr) {
         if (e.entryType === 'payment') {
           paymentsReceivedPaise += e.creditPaise - e.debitPaise;
         } else if (e.entryType === 'interest' || e.entryType === 'adjustment') {
@@ -257,7 +265,22 @@ export async function getCustomerBalanceBeforeBill(params: {
         }
         continue;
       }
+      if (entryBillIdStr && !finalizedBillIds.has(entryBillIdStr)) {
+        otherOrphanBillIds.add(entryBillIdStr);
+      }
       openingBalancePaise += e.debitPaise - e.creditPaise;
+    }
+
+    if (otherOrphanBillIds.size > 0) {
+      const orphanBills = await Bill.find({
+        _id: { $in: Array.from(otherOrphanBillIds).map((id) => new Types.ObjectId(id)) },
+        status: { $ne: 'cancelled' },
+      })
+        .select('finalTransactionAmountPaise')
+        .lean();
+      for (const ob of orphanBills) {
+        openingBalancePaise += ob.finalTransactionAmountPaise;
+      }
     }
 
     billAmountPaise = entries[billIdx].debitPaise - entries[billIdx].creditPaise;
@@ -277,7 +300,15 @@ export async function getCustomerBalanceBeforeBill(params: {
       }
     }
   } else {
-    // Bill not yet finalized in ledger: separate out any payments & interest already entered for this bill
+    // Bill not yet finalized in ledger: separate out any payments & interest already entered for this bill.
+    // Also guard against ANY older orphaned bill that has a payment in ledger before its own bill entry was finalized!
+    const otherBillIdsWithOrphanPayment = new Set<string>();
+    const finalizedBillIds = new Set(
+      entries
+        .filter((e) => e.entryType === 'bill' && e.billId)
+        .map((e) => e.billId!.toString())
+    );
+
     for (const e of entries) {
       const entryBillIdStr = e.billId ? e.billId.toString() : null;
       const linkedToThisBill = Boolean(targetBillIdStr && entryBillIdStr === targetBillIdStr);
@@ -288,7 +319,23 @@ export async function getCustomerBalanceBeforeBill(params: {
       } else if ((e.entryType === 'interest' || e.entryType === 'adjustment') && (linkedToThisBill || unlinkedSameDay)) {
         interestAndAdjustmentsPaise += e.debitPaise - e.creditPaise;
       } else if (dayKey(e.entryDate) <= targetDay) {
+        if (entryBillIdStr && entryBillIdStr !== targetBillIdStr && !finalizedBillIds.has(entryBillIdStr)) {
+          otherBillIdsWithOrphanPayment.add(entryBillIdStr);
+        }
         openingBalancePaise += e.debitPaise - e.creditPaise;
+      }
+    }
+
+    // Add missing bill amounts for any earlier bill that had a payment posted without its bill ledger row
+    if (otherBillIdsWithOrphanPayment.size > 0) {
+      const orphanBills = await Bill.find({
+        _id: { $in: Array.from(otherBillIdsWithOrphanPayment).map((id) => new Types.ObjectId(id)) },
+        status: { $ne: 'cancelled' },
+      })
+        .select('finalTransactionAmountPaise')
+        .lean();
+      for (const ob of orphanBills) {
+        openingBalancePaise += ob.finalTransactionAmountPaise;
       }
     }
 

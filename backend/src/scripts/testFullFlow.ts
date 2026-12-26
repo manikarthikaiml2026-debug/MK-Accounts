@@ -137,7 +137,7 @@ async function runFullFlowTest() {
     assert.equal(b1Exp.json.data.bill.expenseTreatment, 'add');
     assert.equal(b1Exp.json.data.bill.finalTransactionAmountPaise, b1ProdPaise + toPaise(18700));
 
-    // Record Amount Received BEFORE finalizing (regression check for earlier bug!)
+    // Record Amount Received on Step 3 (note: saveExpenses already auto-posted Bill #1 to ledger!)
     const pay1 = await req(baseUrl, 'POST', '/payments', {
       customerId: mkId,
       billId: b1Id,
@@ -148,6 +148,14 @@ async function runFullFlowTest() {
       clientRequestId: 'test_pay_1',
     }, token);
     assert.equal(pay1.status, 201);
+
+    // CRITICAL REGRESSION: Exact user screenshot case!
+    // Even if user does NOT tap Finalize on Bill #1, Bill #2's Previous Balance MUST be Bill #1's remaining balance (NOT -₹10,00,000!)
+    const mkAfterB1Auto = await req(baseUrl, 'GET', `/customers/${mkId}/ledger`, undefined, token);
+    assert.equal(
+      mkAfterB1Auto.json.data.summary.closingBalancePaise,
+      toPaise(50000) + b1ProdPaise + toPaise(18700) - toPaise(1000000)
+    );
 
     // Duplicate payment protection check
     const payDup = await req(baseUrl, 'POST', '/payments', {

@@ -660,6 +660,15 @@ export async function saveExpenses(req: AuthRequest, res: Response, next: NextFu
       expenseTreatment
     );
     bill.updatedBy = req.user ? new Types.ObjectId(req.user.id) : undefined;
+
+    // Automatically post/update the bill in AccountLedger as soon as calculation + expenses are saved.
+    // Prevents an orphaned payment (e.g. -₹12,00,000) from showing as the next bill's Previous Balance
+    // if a user shares the Step 4 card before explicitly pressing "Save Transaction to Ledger".
+    if (existingCalc && existingCalc.rows.length > 0 && bill.status !== 'cancelled') {
+      bill.status = 'finalized';
+      bill.finalizedAt = bill.finalizedAt || new Date();
+      bill.finalizedBy = bill.finalizedBy || (req.user ? new Types.ObjectId(req.user.id) : undefined);
+    }
     await bill.save();
 
     if (bill.status === 'finalized') {
