@@ -4,7 +4,7 @@
   "private": true,
   "description": "Root workspace for Vercel deployment (Expo Web frontend + Express/MongoDB serverless API)",
   "scripts": {
-    "build": "npm --prefix frontend install --legacy-peer-deps --include=dev && npm --prefix frontend exec -- expo export --platform web && npm --prefix backend install --include=dev && npm --prefix backend run build"
+    "build": "cd frontend && npm install --legacy-peer-deps --include=dev && npx expo export --platform web && cd ../backend && npm install --include=dev && npm run build"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

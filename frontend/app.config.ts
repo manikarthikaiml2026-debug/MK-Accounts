@@ -11,9 +11,14 @@ const config: ExpoConfig = {
   name: APP_NAME,
   slug: APP_SLUG,
   version: '1.0.0',
+  platforms: ['ios', 'android', 'web'],
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   newArchEnabled: false,
+  web: {
+    bundler: 'metro',
+    output: 'single',
+  },
   android: {
     package: 'com.mkfisheries.accounts',
     versionCode: 1,
