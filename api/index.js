@@ -3,25 +3,22 @@ const { connectDB } = require('../backend/dist/config/db');
 const { getOrCreateSettings } = require('../backend/dist/services/settingsService');
 
 const app = createApp();
-let initPromise = null;
+let settingsInitialized = false;
 
 /**
  * Vercel Serverless Function entry point for all /api/* routes.
- * Reuses the MongoDB connection across warm invocations.
+ * Reuses the cached Mongoose connection on warm invocations and reconnects automatically if dropped.
  */
 module.exports = async (req, res) => {
   try {
-    if (!initPromise) {
-      initPromise = connectDB()
-        .then(() => getOrCreateSettings())
-        .catch((err) => {
-          initPromise = null;
-          throw err;
-        });
+    await connectDB();
+    if (!settingsInitialized) {
+      await getOrCreateSettings();
+      settingsInitialized = true;
     }
-    await initPromise;
     return app(req, res);
   } catch (err) {
+    settingsInitialized = false;
     console.error('Vercel API init error:', err);
     return res.status(500).json({
       success: false,
