@@ -34,7 +34,7 @@ import {
   paiseToRupeesString,
   rupeesToPaise,
 } from '../../utils/calculation';
-import { formatINR } from '../../utils/format';
+import { formatIndianNumberInput, formatINR, parseNumberInput } from '../../utils/format';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BillExpenses'>;
 
@@ -82,7 +82,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
 
   const [boysCount, setBoysCount] = useState('');
   const [boysRate, setBoysRate] = useState(
-    paiseToRupeesString(settings?.defaultExpenseRates?.packingBoyRatePaise ?? 110000) || '1100'
+    paiseToRupeesString(settings?.defaultExpenseRates?.packingBoyRatePaise ?? 110000) || '1,100'
   );
   const [boysAmount, setBoysAmount] = useState('');
 
@@ -173,12 +173,11 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
   }, [billId, navigation]);
 
   const recomputePair = (qty: string, rate: string) => {
-    const q = Number(qty);
-    const r = Number(rate);
-    if (qty.trim() !== '' && rate.trim() !== '' && !Number.isNaN(q) && !Number.isNaN(r)) {
-      return String(Math.round(q * r));
-    }
-    return '';
+    if (qty.trim() === '' || rate.trim() === '') return '';
+    const q = parseNumberInput(qty);
+    const r = parseNumberInput(rate);
+    if (!Number.isFinite(q) || !Number.isFinite(r)) return '';
+    return formatIndianNumberInput(String(Math.round(q * r)));
   };
 
   const icePaise = rupeesToPaise(iceAmount);
@@ -353,8 +352,9 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
               label="Rate (₹)"
               value={iceRate}
               onChangeText={(v) => {
-                setIceRate(v);
-                setIceAmount(recomputePair(iceQty, v));
+                const formatted = formatIndianNumberInput(v);
+                setIceRate(formatted);
+                setIceAmount(recomputePair(iceQty, formatted));
               }}
               keyboardType="decimal-pad"
               style={{ width: '32%' }}
@@ -364,7 +364,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
               dense
               label="Total (₹)"
               value={iceAmount}
-              onChangeText={setIceAmount}
+              onChangeText={(v) => setIceAmount(formatIndianNumberInput(v))}
               keyboardType="decimal-pad"
               style={{ width: '36%' }}
             />
@@ -390,8 +390,9 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
               label="Rate (₹)"
               value={boysRate}
               onChangeText={(v) => {
-                setBoysRate(v);
-                setBoysAmount(recomputePair(boysCount, v));
+                const formatted = formatIndianNumberInput(v);
+                setBoysRate(formatted);
+                setBoysAmount(recomputePair(boysCount, formatted));
               }}
               keyboardType="decimal-pad"
               style={{ width: '32%' }}
@@ -401,7 +402,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
               dense
               label="Total (₹)"
               value={boysAmount}
-              onChangeText={setBoysAmount}
+              onChangeText={(v) => setBoysAmount(formatIndianNumberInput(v))}
               keyboardType="decimal-pad"
               style={{ width: '36%' }}
             />
@@ -413,7 +414,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
               dense
               label="3. Gumasta (₹)"
               value={gumastaAmount}
-              onChangeText={setGumastaAmount}
+              onChangeText={(v) => setGumastaAmount(formatIndianNumberInput(v))}
               keyboardType="decimal-pad"
               style={{ width: '48%' }}
             />
@@ -422,7 +423,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
               dense
               label="4. Vehicle (₹)"
               value={vehicleAmount}
-              onChangeText={setVehicleAmount}
+              onChangeText={(v) => setVehicleAmount(formatIndianNumberInput(v))}
               keyboardType="decimal-pad"
               style={{ width: '48%' }}
             />
@@ -513,15 +514,20 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
                   dense
                   label="Rate (₹)"
                   value={ex.rate}
-                  onChangeText={(v) =>
+                  onChangeText={(v) => {
+                    const formatted = formatIndianNumberInput(v);
                     setExtras((prev) =>
                       prev.map((r, i) =>
                         i === idx
-                          ? { ...r, rate: v, amount: recomputePair(r.quantity, v) || r.amount }
+                          ? {
+                              ...r,
+                              rate: formatted,
+                              amount: recomputePair(r.quantity, formatted) || r.amount,
+                            }
                           : r
                       )
-                    )
-                  }
+                    );
+                  }}
                   keyboardType="decimal-pad"
                   style={{ width: '32%' }}
                 />
@@ -530,9 +536,12 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
                   dense
                   label="Amount (₹)"
                   value={ex.amount}
-                  onChangeText={(v) =>
-                    setExtras((prev) => prev.map((r, i) => (i === idx ? { ...r, amount: v } : r)))
-                  }
+                  onChangeText={(v) => {
+                    const formatted = formatIndianNumberInput(v);
+                    setExtras((prev) =>
+                      prev.map((r, i) => (i === idx ? { ...r, amount: formatted } : r))
+                    );
+                  }}
                   keyboardType="decimal-pad"
                   style={{ width: '36%' }}
                 />
@@ -658,9 +667,9 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
             dense
             label="Amount Received Today (₹)"
             value={amountReceivedInput}
-            onChangeText={setAmountReceivedInput}
+            onChangeText={(v) => setAmountReceivedInput(formatIndianNumberInput(v))}
             keyboardType="decimal-pad"
-            placeholder="e.g. 4300000"
+            placeholder="e.g. 43,00,000"
             style={{ marginBottom: 8 }}
           />
 
@@ -721,9 +730,9 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
             dense
             label="Additional Interest (₹, Optional)"
             value={additionalInterestInput}
-            onChangeText={setAdditionalInterestInput}
+            onChangeText={(v) => setAdditionalInterestInput(formatIndianNumberInput(v))}
             keyboardType="decimal-pad"
-            placeholder="e.g. 35000"
+            placeholder="e.g. 35,000"
             style={{ marginBottom: 8 }}
           />
 

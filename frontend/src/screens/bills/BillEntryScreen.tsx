@@ -31,7 +31,13 @@ import { useAppTheme } from '../../context/ThemeContext';
 import type { RootStackParamList } from '../../navigation/types';
 import type { CustomerRecord } from '../../types/api';
 import { makeClientRequestId, rupeesToPaise } from '../../utils/calculation';
-import { formatINR, toISODateInput } from '../../utils/format';
+import {
+  formatDateInputMask,
+  formatIndianNumberInput,
+  formatINR,
+  parseDMYToISO,
+  toDMYDateInput,
+} from '../../utils/format';
 import { offlineQueue } from '../../utils/offlineQueue';
 import { customerCache } from '../../utils/storage';
 
@@ -80,7 +86,7 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
   const [creatingCustomer, setCreatingCustomer] = useState(false);
 
   const [billNumber, setBillNumber] = useState('');
-  const [billDate, setBillDate] = useState(toISODateInput(new Date()));
+  const [billDate, setBillDate] = useState(toDMYDateInput(new Date()));
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerRecord | null>(null);
   const [vehicleNumber, setVehicleNumber] = useState('');
   const [driverName, setDriverName] = useState('');
@@ -112,7 +118,7 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
 
         const b = full.bill;
         setBillNumber(b.billNumber);
-        setBillDate(toISODateInput(new Date(b.billDate)));
+        setBillDate(toDMYDateInput(new Date(b.billDate)));
         setVehicleNumber(b.vehicleNumber);
         setDriverName(b.driverName || '');
         setDriverMobile(b.driverMobile || '');
@@ -226,8 +232,9 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
       setErrorMsg('Please select a customer (To).');
       return;
     }
-    if (!billDate.trim() || Number.isNaN(new Date(billDate).getTime())) {
-      setErrorMsg('Enter a valid Bill Date (YYYY-MM-DD).');
+    const isoDate = parseDMYToISO(billDate);
+    if (!isoDate) {
+      setErrorMsg('Enter a valid Bill Date (DD/MM/YYYY).');
       return;
     }
     if (!vehicleNumber.trim()) {
@@ -251,7 +258,7 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
 
     const payload = {
       billNumber: billNumber.trim() || undefined,
-      billDate: billDate.trim(),
+      billDate: isoDate,
       customerId: selectedCustomer._id,
       vehicleNumber: vehicleNumber.trim().toUpperCase(),
       driverName: driverName.trim(),
@@ -355,10 +362,11 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
             />
             <TextInput
               mode="outlined"
-              label="Date (YYYY-MM-DD)"
+              label="Date (DD/MM/YYYY)"
               value={billDate}
-              onChangeText={setBillDate}
-              placeholder="2026-12-26"
+              onChangeText={(v) => setBillDate(formatDateInputMask(v))}
+              placeholder="26/12/2026"
+              keyboardType="number-pad"
               style={[styles.input, styles.half]}
             />
           </View>
@@ -906,7 +914,7 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
                 label="Opening Balance (₹, Optional)"
                 placeholder="0"
                 value={newCustomerOpening}
-                onChangeText={setNewCustomerOpening}
+                onChangeText={(v) => setNewCustomerOpening(formatIndianNumberInput(v))}
                 keyboardType="decimal-pad"
                 style={styles.input}
               />

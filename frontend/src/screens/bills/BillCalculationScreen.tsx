@@ -26,8 +26,13 @@ import { useAppTheme } from '../../context/ThemeContext';
 import type { RootStackParamList } from '../../navigation/types';
 import type { BillRecord, FullTransactionPayload, RoundingMode } from '../../types/api';
 import { billSessionCache } from '../../utils/billSessionCache';
-import { previewCalcRow, rupeesToPaise } from '../../utils/calculation';
-import { formatDisplayDate, formatINR } from '../../utils/format';
+import { paiseToRupeesString, previewCalcRow, rupeesToPaise } from '../../utils/calculation';
+import {
+  formatDisplayDate,
+  formatIndianNumberInput,
+  formatINR,
+  parseNumberInput,
+} from '../../utils/format';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BillCalculation'>;
 
@@ -87,7 +92,7 @@ export const BillCalculationScreen: React.FC<Props> = ({ route, navigation }) =>
           manualNetWeight: existingRow?.isNetWeightAdjusted ? String(existingRow.netWeight) : '',
           isManualNet: Boolean(existingRow?.isNetWeightAdjusted),
           adjustmentNote: existingRow?.adjustmentNote || '',
-          rate: existingRow ? String(existingRow.ratePaise / 100) : '',
+          rate: existingRow ? paiseToRupeesString(existingRow.ratePaise) : '',
         };
       });
       setRows(mergedRows);
@@ -139,7 +144,7 @@ export const BillCalculationScreen: React.FC<Props> = ({ route, navigation }) =>
 
   const computedList = rows.map((row) => {
     const dedPct = Number(row.deductionPercent) || 0;
-    const rateRupees = Number(row.rate) || 0;
+    const rateRupees = parseNumberInput(row.rate);
     const manualNet =
       row.isManualNet && row.manualNetWeight.trim() !== ''
         ? Number(row.manualNetWeight)
@@ -279,7 +284,11 @@ export const BillCalculationScreen: React.FC<Props> = ({ route, navigation }) =>
                 label="Rate (₹/kg)"
                 value={row.rate}
                 onChangeText={(v) =>
-                  setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, rate: v } : r)))
+                  setRows((prev) =>
+                    prev.map((r, i) =>
+                      i === idx ? { ...r, rate: formatIndianNumberInput(v) } : r
+                    )
+                  )
                 }
                 keyboardType="decimal-pad"
                 style={{ width: '48%' }}
@@ -294,7 +303,9 @@ export const BillCalculationScreen: React.FC<Props> = ({ route, navigation }) =>
                   style={{ marginRight: 6, backgroundColor: palette.surfaceVariant }}
                   onPress={() =>
                     setRows((prev) =>
-                      prev.map((r, i) => (i === idx ? { ...r, rate: String(sr) } : r))
+                      prev.map((r, i) =>
+                        i === idx ? { ...r, rate: formatIndianNumberInput(String(sr)) } : r
+                      )
                     )
                   }
                 >

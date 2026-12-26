@@ -20,7 +20,14 @@ import { useAppTheme } from '../../context/ThemeContext';
 import type { RootStackParamList } from '../../navigation/types';
 import type { CustomerLedgerResponse, PaymentMethod } from '../../types/api';
 import { makeClientRequestId, rupeesToPaise } from '../../utils/calculation';
-import { formatDisplayDate, formatINR, toISODateInput } from '../../utils/format';
+import {
+  formatDateInputMask,
+  formatDisplayDate,
+  formatIndianNumberInput,
+  formatINR,
+  parseDMYToISO,
+  toDMYDateInput,
+} from '../../utils/format';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CustomerLedger'>;
 
@@ -37,7 +44,7 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route }) => {
   // Simple inline Add Payment Dialog
   const [payVisible, setPayVisible] = useState(false);
   const [payAmount, setPayAmount] = useState('');
-  const [payDate, setPayDate] = useState(toISODateInput(new Date()));
+  const [payDate, setPayDate] = useState(toDMYDateInput(new Date()));
   const [payMethod, setPayMethod] = useState<PaymentMethod>('bank_transfer');
   const [payRef, setPayRef] = useState('');
   const [savingPay, setSavingPay] = useState(false);
@@ -47,7 +54,7 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route }) => {
   const [adjType, setAdjType] = useState<'interest' | 'adjustment'>('interest');
   const [adjDir, setAdjDir] = useState<'debit' | 'credit'>('debit');
   const [adjAmount, setAdjAmount] = useState('');
-  const [adjDate, setAdjDate] = useState(toISODateInput(new Date()));
+  const [adjDate, setAdjDate] = useState(toDMYDateInput(new Date()));
   const [adjDesc, setAdjDesc] = useState('');
   const [adjReason, setAdjReason] = useState('');
   const [savingAdj, setSavingAdj] = useState(false);
@@ -77,11 +84,16 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route }) => {
       setErrorMsg('Enter a payment amount greater than zero.');
       return;
     }
+    const isoDate = parseDMYToISO(payDate);
+    if (!isoDate) {
+      setErrorMsg('Enter a valid Payment Date (DD/MM/YYYY).');
+      return;
+    }
     setSavingPay(true);
     try {
       await paymentsApi.create({
         customerId,
-        paymentDate: payDate,
+        paymentDate: isoDate,
         amountPaise,
         method: payMethod,
         referenceNumber: payRef.trim() || undefined,
@@ -109,13 +121,18 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route }) => {
       setErrorMsg('Description and reason are required.');
       return;
     }
+    const isoDate = parseDMYToISO(adjDate);
+    if (!isoDate) {
+      setErrorMsg('Enter a valid Date (DD/MM/YYYY).');
+      return;
+    }
     setSavingAdj(true);
     try {
       await customersApi.addAdjustment(customerId, {
         entryType: adjType,
         direction: adjDir,
         amountPaise,
-        entryDate: adjDate,
+        entryDate: isoDate,
         description: adjDesc.trim(),
         reason: adjReason.trim(),
       });
@@ -262,15 +279,17 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route }) => {
               mode="outlined"
               label="Amount (₹) *"
               value={payAmount}
-              onChangeText={setPayAmount}
+              onChangeText={(v) => setPayAmount(formatIndianNumberInput(v))}
               keyboardType="decimal-pad"
               style={styles.input}
             />
             <TextInput
               mode="outlined"
-              label="Date (YYYY-MM-DD)"
+              label="Date (DD/MM/YYYY)"
               value={payDate}
-              onChangeText={setPayDate}
+              onChangeText={(v) => setPayDate(formatDateInputMask(v))}
+              placeholder="26/12/2026"
+              keyboardType="number-pad"
               style={styles.input}
             />
             <SegmentedButtons
@@ -327,15 +346,17 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route }) => {
               mode="outlined"
               label="Amount (₹) *"
               value={adjAmount}
-              onChangeText={setAdjAmount}
+              onChangeText={(v) => setAdjAmount(formatIndianNumberInput(v))}
               keyboardType="decimal-pad"
               style={styles.input}
             />
             <TextInput
               mode="outlined"
-              label="Date (YYYY-MM-DD)"
+              label="Date (DD/MM/YYYY)"
               value={adjDate}
-              onChangeText={setAdjDate}
+              onChangeText={(v) => setAdjDate(formatDateInputMask(v))}
+              placeholder="26/12/2026"
+              keyboardType="number-pad"
               style={styles.input}
             />
             <TextInput

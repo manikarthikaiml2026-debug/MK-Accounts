@@ -3,7 +3,12 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Chip, Dialog, Portal, Text, TextInput } from 'react-native-paper';
 import { useAppTheme } from '../context/ThemeContext';
 import type { DateRangePreset } from '../types/api';
-import { isValidISODate, toISODateInput } from '../utils/format';
+import {
+  formatDateInputMask,
+  formatDisplayDate,
+  parseDMYToISO,
+  toDMYDateInput,
+} from '../utils/format';
 
 interface DateFilterBarProps {
   selectedPreset: DateRangePreset;
@@ -30,14 +35,18 @@ export const DateFilterBar: React.FC<DateFilterBarProps> = ({
 }) => {
   const { palette } = useAppTheme();
   const [dialogVisible, setDialogVisible] = useState(false);
-  const [fromDraft, setFromDraft] = useState(customFrom || toISODateInput(new Date()));
-  const [toDraft, setToDraft] = useState(customTo || toISODateInput(new Date()));
+  const [fromDraft, setFromDraft] = useState(
+    customFrom ? formatDisplayDate(customFrom) : toDMYDateInput(new Date())
+  );
+  const [toDraft, setToDraft] = useState(
+    customTo ? formatDisplayDate(customTo) : toDMYDateInput(new Date())
+  );
   const [error, setError] = useState('');
 
   const handlePress = (key: DateRangePreset) => {
     if (key === 'custom') {
-      setFromDraft(customFrom || toISODateInput(new Date()));
-      setToDraft(customTo || toISODateInput(new Date()));
+      setFromDraft(customFrom ? formatDisplayDate(customFrom) : toDMYDateInput(new Date()));
+      setToDraft(customTo ? formatDisplayDate(customTo) : toDMYDateInput(new Date()));
       setError('');
       setDialogVisible(true);
       return;
@@ -46,13 +55,15 @@ export const DateFilterBar: React.FC<DateFilterBarProps> = ({
   };
 
   const handleApply = () => {
-    if (!isValidISODate(fromDraft.trim()) || !isValidISODate(toDraft.trim())) {
-      setError('Enter valid dates in YYYY-MM-DD format.');
+    const isoFrom = parseDMYToISO(fromDraft);
+    const isoTo = parseDMYToISO(toDraft);
+    if (!isoFrom || !isoTo) {
+      setError('Enter valid dates in DD/MM/YYYY format.');
       return;
     }
     setError('');
     setDialogVisible(false);
-    onApplyCustom(fromDraft.trim(), toDraft.trim());
+    onApplyCustom(isoFrom, isoTo);
   };
 
   return (
@@ -84,7 +95,7 @@ export const DateFilterBar: React.FC<DateFilterBarProps> = ({
               }}
             >
               {item.key === 'custom' && active && customFrom && customTo
-                ? `${customFrom} → ${customTo}`
+                ? `${formatDisplayDate(customFrom)} → ${formatDisplayDate(customTo)}`
                 : item.label}
             </Chip>
           );
@@ -97,18 +108,20 @@ export const DateFilterBar: React.FC<DateFilterBarProps> = ({
           <Dialog.Content>
             <TextInput
               mode="outlined"
-              label="From Date (YYYY-MM-DD)"
+              label="From Date (DD/MM/YYYY)"
               value={fromDraft}
-              onChangeText={setFromDraft}
-              placeholder="2026-12-01"
+              onChangeText={(v) => setFromDraft(formatDateInputMask(v))}
+              placeholder="01/12/2026"
+              keyboardType="number-pad"
               style={styles.input}
             />
             <TextInput
               mode="outlined"
-              label="To Date (YYYY-MM-DD)"
+              label="To Date (DD/MM/YYYY)"
               value={toDraft}
-              onChangeText={setToDraft}
-              placeholder="2026-12-26"
+              onChangeText={(v) => setToDraft(formatDateInputMask(v))}
+              placeholder="26/12/2026"
+              keyboardType="number-pad"
               style={styles.input}
             />
             {error ? (

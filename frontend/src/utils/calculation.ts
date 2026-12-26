@@ -79,7 +79,16 @@ export function rupeesToPaise(val: string | number): number {
 export function paiseToRupeesString(paise: number): string {
   if (!Number.isFinite(paise) || paise === 0) return '';
   const val = paise / 100;
-  return Number.isInteger(val) ? String(val) : val.toFixed(2);
+  const str = Number.isInteger(val) ? String(val) : val.toFixed(2);
+  const parts = str.split('.');
+  const intPart = parts[0];
+  const isNeg = intPart.startsWith('-');
+  const absInt = isNeg ? intPart.slice(1) : intPart;
+  const grouped =
+    absInt.length > 3
+      ? `${absInt.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',')},${absInt.slice(-3)}`
+      : absInt;
+  return `${isNeg ? '-' : ''}${grouped}${parts.length > 1 ? `.${parts[1]}` : ''}`;
 }
 
 export function makeClientRequestId(prefix: string): string {

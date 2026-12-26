@@ -20,7 +20,7 @@ import { useAppTheme } from '../../context/ThemeContext';
 import type { RootStackParamList } from '../../navigation/types';
 import type { CustomerRecord } from '../../types/api';
 import { rupeesToPaise } from '../../utils/calculation';
-import { formatINR } from '../../utils/format';
+import { formatIndianNumberInput, formatINR } from '../../utils/format';
 import { customerCache } from '../../utils/storage';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Customers'>;
@@ -254,7 +254,7 @@ export const CustomersScreen: React.FC<Props> = ({ navigation }) => {
               mode="outlined"
               label="Opening Balance (₹)"
               value={openingBalance}
-              onChangeText={setOpeningBalance}
+              onChangeText={(v) => setOpeningBalance(formatIndianNumberInput(v))}
               keyboardType="decimal-pad"
               placeholder="0"
             />
