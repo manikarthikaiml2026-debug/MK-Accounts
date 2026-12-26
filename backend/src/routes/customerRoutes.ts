@@ -36,6 +36,7 @@ const adjustmentSchema = z.object({
     entryDate: z.string().min(1, 'Date is required'),
     description: z.string().trim().min(2, 'Description is required').max(250),
     reason: z.string().trim().min(3, 'Please provide a reason for this entry').max(300),
+    billId: z.string().optional().or(z.literal('')),
   }),
 });
 

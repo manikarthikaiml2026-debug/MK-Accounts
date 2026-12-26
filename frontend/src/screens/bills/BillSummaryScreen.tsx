@@ -294,11 +294,42 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
           <KV label="Expenses" value={formatINR(bill.totalExpensesPaise)} />
           <KV label="Final Transaction Amount" value={formatINR(bill.finalTransactionAmountPaise)} bold />
           <Divider style={{ marginVertical: 8 }} />
+          <KV label="Today's Total Amount" value={formatINR(accountSummary.billAmountPaise || bill.finalTransactionAmountPaise)} />
           <KV label="Previous Balance (O.B)" value={formatINR(accountSummary.openingBalancePaise)} />
-          <KV label="Total (Today + Previous)" value={formatINR(accountSummary.openingBalancePaise + (accountSummary.billAmountPaise || bill.finalTransactionAmountPaise))} bold />
-          <KV label="Amount Received" value={formatINR(accountSummary.paymentsReceivedPaise)} color={palette.success} />
-          <KV label="Interest / Adjustments" value={formatINR(accountSummary.interestAndAdjustmentsPaise)} />
-          <KV label="T Balance (Closing Balance)" value={formatINR(accountSummary.closingBalancePaise)} bold color={palette.danger} />
+          <KV
+            label="Total Balance"
+            value={formatINR(
+              accountSummary.openingBalancePaise +
+                (accountSummary.billAmountPaise || bill.finalTransactionAmountPaise)
+            )}
+            bold
+          />
+          <KV
+            label="Amount Received Today"
+            value={formatINR(accountSummary.paymentsReceivedPaise)}
+            color={palette.success}
+          />
+          <KV
+            label="Remaining Balance"
+            value={formatINR(
+              accountSummary.openingBalancePaise +
+                (accountSummary.billAmountPaise || bill.finalTransactionAmountPaise) -
+                accountSummary.paymentsReceivedPaise
+            )}
+            bold
+            color={palette.primary}
+          />
+          <KV
+            label="Additional Interest / Adj"
+            value={formatINR(accountSummary.interestAndAdjustmentsPaise)}
+            color={palette.warning}
+          />
+          <KV
+            label="Final Balance (Next Bill O.B)"
+            value={formatINR(accountSummary.closingBalancePaise)}
+            bold
+            color={palette.danger}
+          />
         </View>
 
         {/* Finalize / Lock */}

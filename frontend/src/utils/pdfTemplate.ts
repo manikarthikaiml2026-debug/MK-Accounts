@@ -237,12 +237,13 @@ export function buildCompleteTransactionHTML(data: FullTransactionPayload): stri
     <div class="section-title">Section 6 — Account Details</div>
     <table>
       <tbody>
-        <tr><td>Today's Transaction</td><td class="right bold">${formatINR(accountSummary.billAmountPaise || bill.finalTransactionAmountPaise)}</td></tr>
+        <tr><td>Today's Total Amount</td><td class="right bold">${formatINR(accountSummary.billAmountPaise || bill.finalTransactionAmountPaise)}</td></tr>
         <tr><td>Previous Balance (O.B)</td><td class="right bold">${formatINR(accountSummary.openingBalancePaise)}</td></tr>
-        <tr><td>Total</td><td class="right bold">${formatINR(accountSummary.openingBalancePaise + (accountSummary.billAmountPaise || bill.finalTransactionAmountPaise))}</td></tr>
-        <tr><td>Amount Received</td><td class="right bold">${formatINR(accountSummary.paymentsReceivedPaise)}</td></tr>
-        <tr><td>Interest / Adjustments</td><td class="right bold">${formatINR(accountSummary.interestAndAdjustmentsPaise)}</td></tr>
-        <tr class="total-row"><td>T BALANCE (CLOSING BALANCE)</td><td class="right" style="font-size:12px;">${formatINR(accountSummary.closingBalancePaise)}</td></tr>
+        <tr class="total-row"><td>TOTAL BALANCE</td><td class="right">${formatINR(accountSummary.openingBalancePaise + (accountSummary.billAmountPaise || bill.finalTransactionAmountPaise))}</td></tr>
+        <tr><td>Amount Received Today</td><td class="right bold">${formatINR(accountSummary.paymentsReceivedPaise)}</td></tr>
+        <tr><td><strong>Remaining Balance</strong></td><td class="right bold">${formatINR(accountSummary.openingBalancePaise + (accountSummary.billAmountPaise || bill.finalTransactionAmountPaise) - accountSummary.paymentsReceivedPaise)}</td></tr>
+        <tr><td>Additional Interest / Adjustments</td><td class="right bold">${formatINR(accountSummary.interestAndAdjustmentsPaise)}</td></tr>
+        <tr class="grand-row"><td>FINAL BALANCE (CARRY FORWARD)</td><td class="right" style="font-size:12px;">${formatINR(accountSummary.closingBalancePaise)}</td></tr>
       </tbody>
     </table>
   </div>
@@ -308,11 +309,13 @@ export function buildShortTextSummary(data: FullTransactionPayload): string {
     `Gross Wt: ${bill.totalGrossWeight.toFixed(1)} kg | Net Wt: ${bill.totalNetWeight.toFixed(1)} kg`,
     `Product Amt: ${formatINR(bill.productAmountPaise)}`,
     `Expenses: ${formatINR(bill.totalExpensesPaise)}`,
-    `*Total Transaction: ${formatINR(bill.finalTransactionAmountPaise)}*`,
-    `---`,
-    `Prev Balance: ${formatINR(accountSummary.openingBalancePaise)}`,
-    `Payments: ${formatINR(accountSummary.paymentsReceivedPaise)}`,
-    `*Closing Balance: ${formatINR(accountSummary.closingBalancePaise)}*`,
+    `Today's Total: ${formatINR(accountSummary.billAmountPaise || bill.finalTransactionAmountPaise)}`,
+    `Previous Balance (O.B): ${formatINR(accountSummary.openingBalancePaise)}`,
+    `*Total Balance: ${formatINR(accountSummary.openingBalancePaise + (accountSummary.billAmountPaise || bill.finalTransactionAmountPaise))}*`,
+    `Amount Received Today: ${formatINR(accountSummary.paymentsReceivedPaise)}`,
+    `Remaining Balance: ${formatINR(accountSummary.openingBalancePaise + (accountSummary.billAmountPaise || bill.finalTransactionAmountPaise) - accountSummary.paymentsReceivedPaise)}`,
+    `Additional Interest: ${formatINR(accountSummary.interestAndAdjustmentsPaise)}`,
+    `*Final Balance: ${formatINR(accountSummary.closingBalancePaise)}*`,
   ].join('\n');
 }
 

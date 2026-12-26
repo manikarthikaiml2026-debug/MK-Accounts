@@ -51,6 +51,7 @@ export const customersApi = {
       entryDate: string;
       description: string;
       reason: string;
+      billId?: string;
     }
   ): Promise<{ currentBalancePaise: number }> {
     const res = await apiClient.post<ApiResponse<{ currentBalancePaise: number }>>(

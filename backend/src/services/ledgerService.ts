@@ -13,9 +13,9 @@ import { AppError } from '../utils/appError';
 const ENTRY_TYPE_ORDER: Record<LedgerEntryType, number> = {
   opening: 0,
   bill: 1,
-  interest: 2,
-  adjustment: 3,
-  payment: 4,
+  payment: 2,
+  interest: 3,
+  adjustment: 4,
   reversal: 5,
 };
 
@@ -208,12 +208,14 @@ export async function getCustomerBalanceBeforeBill(params: {
     : -1;
 
   if (billIdx >= 0) {
-    // Everything strictly before this bill's ledger row (excluding payments tied to this bill) = Previous Balance
+    // Everything strictly before this bill's ledger row (excluding entries tied to this bill) = Previous Balance
     for (let i = 0; i < billIdx; i++) {
       const e = entries[i];
       if (targetBillIdStr && e.billId && e.billId.toString() === targetBillIdStr) {
         if (e.entryType === 'payment') {
           paymentsReceivedPaise += e.creditPaise - e.debitPaise;
+        } else if (e.entryType === 'interest' || e.entryType === 'adjustment') {
+          interestAndAdjustmentsPaise += e.debitPaise - e.creditPaise;
         }
         continue;
       }
@@ -222,7 +224,7 @@ export async function getCustomerBalanceBeforeBill(params: {
 
     billAmountPaise = entries[billIdx].debitPaise - entries[billIdx].creditPaise;
 
-    // Payments tied to this bill OR on the same day after the bill
+    // Payments & interest/adjustments tied to this bill OR on the same day after the bill
     for (let i = billIdx + 1; i < entries.length; i++) {
       const e = entries[i];
       const linkedToThisBill = Boolean(
@@ -232,19 +234,20 @@ export async function getCustomerBalanceBeforeBill(params: {
 
       if (e.entryType === 'payment' && (linkedToThisBill || sameDay)) {
         paymentsReceivedPaise += e.creditPaise - e.debitPaise;
-      } else if ((e.entryType === 'interest' || e.entryType === 'adjustment') && sameDay) {
+      } else if ((e.entryType === 'interest' || e.entryType === 'adjustment') && (linkedToThisBill || sameDay)) {
         interestAndAdjustmentsPaise += e.debitPaise - e.creditPaise;
       }
     }
   } else {
-    // Bill not yet finalized in ledger: separate out any payments already entered for this bill
-    // so they show under "Amount Received" instead of leaking into "Previous Balance"!
+    // Bill not yet finalized in ledger: separate out any payments & interest already entered for this bill
     for (const e of entries) {
       const linkedToThisBill = Boolean(
         targetBillIdStr && e.billId && e.billId.toString() === targetBillIdStr
       );
       if (e.entryType === 'payment' && linkedToThisBill) {
         paymentsReceivedPaise += e.creditPaise - e.debitPaise;
+      } else if ((e.entryType === 'interest' || e.entryType === 'adjustment') && linkedToThisBill) {
+        interestAndAdjustmentsPaise += e.debitPaise - e.creditPaise;
       } else if (dayKey(e.entryDate) <= targetDay) {
         if ((e.entryType === 'interest' || e.entryType === 'adjustment') && dayKey(e.entryDate) === targetDay) {
           interestAndAdjustmentsPaise += e.debitPaise - e.creditPaise;

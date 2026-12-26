@@ -296,30 +296,55 @@ export async function addLedgerAdjustment(
       throw new AppError('Customer not found.', 404, 'CUSTOMER_NOT_FOUND');
     }
 
-    const { entryType, direction, amountPaise, entryDate, description, reason } = req.body as {
-      entryType: 'interest' | 'adjustment';
-      direction: 'debit' | 'credit';
-      amountPaise: number;
-      entryDate: string;
-      description: string;
-      reason: string;
-    };
+    const { entryType, direction, amountPaise, entryDate, description, reason, billId } =
+      req.body as {
+        entryType: 'interest' | 'adjustment';
+        direction: 'debit' | 'credit';
+        amountPaise: number;
+        entryDate: string;
+        description: string;
+        reason: string;
+        billId?: string;
+      };
 
-    const count = await AccountLedger.countDocuments({ customerId: customer._id });
     const roundedAmount = Math.round(amountPaise);
+    const debitPaise = direction === 'debit' ? roundedAmount : 0;
+    const creditPaise = direction === 'credit' ? roundedAmount : 0;
 
-    const entry = await AccountLedger.create({
-      customerId: customer._id,
-      entryDate: new Date(entryDate),
-      entryType,
-      description,
-      reason,
-      debitPaise: direction === 'debit' ? roundedAmount : 0,
-      creditPaise: direction === 'credit' ? roundedAmount : 0,
-      balanceAfterPaise: customer.currentBalancePaise,
-      sequence: count + 1,
-      createdBy: req.user ? new Types.ObjectId(req.user.id) : undefined,
-    });
+    // When linked directly to a billId, update/replace the existing bill interest entry to prevent duplicates
+    let entry =
+      billId && entryType === 'interest'
+        ? await AccountLedger.findOne({
+            customerId: customer._id,
+            billId: new Types.ObjectId(billId),
+            entryType: 'interest',
+            isReversal: false,
+          })
+        : null;
+
+    if (entry) {
+      entry.entryDate = new Date(entryDate);
+      entry.description = description;
+      entry.reason = reason;
+      entry.debitPaise = debitPaise;
+      entry.creditPaise = creditPaise;
+      await entry.save();
+    } else {
+      const count = await AccountLedger.countDocuments({ customerId: customer._id });
+      entry = await AccountLedger.create({
+        customerId: customer._id,
+        billId: billId ? new Types.ObjectId(billId) : undefined,
+        entryDate: new Date(entryDate),
+        entryType,
+        description,
+        reason,
+        debitPaise,
+        creditPaise,
+        balanceAfterPaise: customer.currentBalancePaise,
+        sequence: count + 1,
+        createdBy: req.user ? new Types.ObjectId(req.user.id) : undefined,
+      });
+    }
 
     const newBalance = await rebuildCustomerLedger(customer._id);
 

@@ -63,6 +63,9 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
   const [amountReceivedInput, setAmountReceivedInput] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('bank_transfer');
   const [paymentNote, setPaymentNote] = useState('');
+  const [existingInterestPaise, setExistingInterestPaise] = useState(0);
+  const [additionalInterestInput, setAdditionalInterestInput] = useState('');
+  const [interestNote, setInterestNote] = useState('');
   const [expenseTreatment, setExpenseTreatment] = useState<ExpenseTreatment>(
     settings?.defaultExpenseTreatment || 'add'
   );
@@ -99,6 +102,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
       setProductAmountPaise(full.bill.productAmountPaise);
       setPreviousBalancePaise(full.accountSummary.openingBalancePaise);
       setAlreadyPaidOnBillPaise(full.accountSummary.paymentsReceivedPaise);
+      setExistingInterestPaise(full.accountSummary.interestAndAdjustmentsPaise);
       setExpenseTreatment(full.bill.expenseTreatment || settings?.defaultExpenseTreatment || 'add');
 
       const exps = full.expenses;
@@ -162,10 +166,14 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
     totalExpensesPaise,
     expenseTreatment
   );
-  const runningTotalWithPrevPaise = finalTransactionPaise + previousBalancePaise;
+  const totalBalancePaise = finalTransactionPaise + previousBalancePaise;
   const newAmountReceivedPaise = rupeesToPaise(amountReceivedInput);
   const totalReceivedPaise = alreadyPaidOnBillPaise + newAmountReceivedPaise;
-  const tBalancePaise = runningTotalWithPrevPaise - totalReceivedPaise;
+  const remainingBalancePaise = totalBalancePaise - totalReceivedPaise;
+  const enteredInterestPaise = rupeesToPaise(additionalInterestInput);
+  const effectiveInterestPaise =
+    additionalInterestInput.trim() !== '' ? enteredInterestPaise : existingInterestPaise;
+  const finalBalancePaise = remainingBalancePaise + effectiveInterestPaise;
 
   const handleSave = async (proceed: boolean) => {
     setErrorMsg('');
@@ -236,11 +244,28 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
         setAmountReceivedInput('');
       }
 
+      // Record Additional Interest if entered (upserted cleanly per billId to prevent duplicates)
+      if (customerId && additionalInterestInput.trim() !== '' && enteredInterestPaise > 0) {
+        const note = interestNote.trim() || `Additional Interest (Bill #${billNumber})`;
+        await customersApi.addAdjustment(customerId, {
+          entryType: 'interest',
+          direction: 'debit',
+          amountPaise: enteredInterestPaise,
+          entryDate: billDateIso,
+          description: note,
+          reason: note,
+          billId,
+        });
+        setExistingInterestPaise(enteredInterestPaise);
+        setAdditionalInterestInput('');
+      }
+
       // Refresh exact balance & payments from backend when staying on page
       if (!proceed) {
         const refreshed = await billsApi.getById(billId);
         setPreviousBalancePaise(refreshed.accountSummary.openingBalancePaise);
         setAlreadyPaidOnBillPaise(refreshed.accountSummary.paymentsReceivedPaise);
+        setExistingInterestPaise(refreshed.accountSummary.interestAndAdjustmentsPaise);
       }
 
       if (proceed) {
@@ -541,7 +566,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
           </View>
         </View>
 
-        {/* Account Balance Section: Previous Balance, Amount Received, T Balance */}
+        {/* Account Balance Section — Exact Sheet Order */}
         <View
           style={[
             styles.card,
@@ -549,11 +574,11 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
           ]}
         >
           <Text variant="titleSmall" style={[styles.sectionTitle, { color: palette.primary }]}>
-            Amount Received & Balance
+            Account Balance (Carries Forward to Next Bill)
           </Text>
 
           <View style={styles.summaryRow}>
-            <Text style={{ color: palette.textSecondary }}>Today's Total</Text>
+            <Text style={{ color: palette.textSecondary }}>Today's Total Amount</Text>
             <Text style={{ fontWeight: '700', color: palette.textPrimary }}>
               {formatINR(finalTransactionPaise)}
             </Text>
@@ -575,16 +600,16 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
               },
             ]}
           >
-            <Text style={{ fontWeight: '700', color: palette.textPrimary }}>Total</Text>
+            <Text style={{ fontWeight: '700', color: palette.textPrimary }}>Total Balance</Text>
             <Text style={{ fontWeight: '800', color: palette.primary, fontSize: 16 }}>
-              {formatINR(runningTotalWithPrevPaise)}
+              {formatINR(totalBalancePaise)}
             </Text>
           </View>
 
           {alreadyPaidOnBillPaise > 0 ? (
             <View style={styles.summaryRow}>
               <Text style={{ color: palette.success, fontWeight: '600' }}>
-                Already Received
+                Amount Received Today (Saved)
               </Text>
               <Text style={{ color: palette.success, fontWeight: '700' }}>
                 −{formatINR(alreadyPaidOnBillPaise)}
@@ -595,7 +620,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
           <TextInput
             mode="outlined"
             dense
-            label="Amount Received (₹)"
+            label="Amount Received Today (₹)"
             value={amountReceivedInput}
             onChangeText={setAmountReceivedInput}
             keyboardType="decimal-pad"
@@ -628,6 +653,57 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
             style={[
               styles.summaryRow,
               {
+                backgroundColor: palette.infoSoft,
+                padding: 10,
+                borderRadius: 10,
+                marginBottom: 12,
+              },
+            ]}
+          >
+            <Text style={{ fontWeight: '700', color: palette.primary, fontSize: 14 }}>
+              Remaining Balance
+            </Text>
+            <Text style={{ fontWeight: '800', color: palette.primary, fontSize: 17 }}>
+              {formatINR(remainingBalancePaise)}
+            </Text>
+          </View>
+
+          {/* Additional Interest (Optional) */}
+          {existingInterestPaise > 0 && additionalInterestInput.trim() === '' ? (
+            <View style={styles.summaryRow}>
+              <Text style={{ color: palette.warning, fontWeight: '600' }}>
+                Additional Interest (Saved)
+              </Text>
+              <Text style={{ color: palette.warning, fontWeight: '700' }}>
+                +{formatINR(existingInterestPaise)}
+              </Text>
+            </View>
+          ) : null}
+
+          <TextInput
+            mode="outlined"
+            dense
+            label="Additional Interest (₹, Optional)"
+            value={additionalInterestInput}
+            onChangeText={setAdditionalInterestInput}
+            keyboardType="decimal-pad"
+            placeholder="e.g. 35000"
+            style={{ marginBottom: 8 }}
+          />
+
+          <TextInput
+            mode="outlined"
+            dense
+            label="Interest Note (e.g. November month OD Interest)"
+            value={interestNote}
+            onChangeText={setInterestNote}
+            style={{ marginBottom: 12 }}
+          />
+
+          <View
+            style={[
+              styles.summaryRow,
+              {
                 backgroundColor: palette.dangerSoft,
                 padding: 12,
                 borderRadius: 12,
@@ -636,10 +712,10 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
             ]}
           >
             <Text style={{ fontWeight: '800', color: palette.danger, fontSize: 15 }}>
-              T Balance
+              Final Balance (Next Bill O.B)
             </Text>
             <Text style={{ fontWeight: '800', color: palette.danger, fontSize: 19 }}>
-              {formatINR(tBalancePaise)}
+              {formatINR(finalBalancePaise)}
             </Text>
           </View>
         </View>
