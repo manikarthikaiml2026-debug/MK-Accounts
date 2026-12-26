@@ -44,7 +44,7 @@ const settingsSchema = new Schema<ISettings>(
     defaultExpenseTreatment: {
       type: String,
       enum: ['add', 'deduct', 'separate'],
-      default: 'deduct',
+      default: 'add',
     },
     billNumberPrefix: { type: String, default: '', trim: true, maxlength: 15 },
     nextBillSequence: { type: Number, default: 1, min: 1 },

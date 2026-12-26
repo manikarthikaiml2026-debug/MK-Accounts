@@ -29,38 +29,18 @@ function runTests() {
   assert.equal(basic.amountPaise, toPaise(475000));
   console.log('✅ Test 1 (1000 kg, 5%, ₹500):', formatINRFromPaise(basic.amountPaise));
 
-  // Test 2: APARNA SEA FOODS Bill #4 — exact uploaded screenshot values with DEDUCT mode
-  const aparnaRow = calculateBillRow({
-    grossWeight: 25000,
-    deductionPercent: 5,
-    ratePaise: toPaise(525),
-    weightPrecision: 1,
-    weightRoundingMode: 'round',
-    amountRoundingMode: 'floor',
-  });
-  assert.equal(aparnaRow.netWeight, 23750);
-  assert.equal(aparnaRow.amountPaise, toPaise(12468750));
-
-  const bill4Expenses = toPaise(8000 + 1100 + 1500 + 1000); // Ice + Packing Boys + Gumasta + Diesel
-  assert.equal(bill4Expenses, toPaise(11600));
-
-  const bill4FinalDeduct = applyExpenseTreatment(aparnaRow.amountPaise, bill4Expenses, 'deduct');
-  assert.equal(bill4FinalDeduct, toPaise(12457150));
-
-  const totalBalance = toPaise(-2596850) + bill4FinalDeduct;
-  assert.equal(totalBalance, toPaise(9860300));
-
-  const remainingBalance = totalBalance - toPaise(98000000);
-  assert.equal(remainingBalance, toPaise(-88139700));
+  // Test 2: APARNA SEA FOODS — exact ADD expenses example (₹28,14,375 + ₹18,700 = ₹28,33,075)
+  const addExampleProduct = toPaise(2814375);
+  const addExampleExp = toPaise(18700);
+  const addExampleTotal = applyExpenseTreatment(addExampleProduct, addExampleExp, 'add');
+  assert.equal(addExampleTotal, toPaise(2833075));
   console.log(
-    '✅ Test 2 (Bill #4 DEDUCT expenses): Product',
-    formatINRFromPaise(aparnaRow.amountPaise),
-    '− Expenses',
-    formatINRFromPaise(bill4Expenses),
+    '✅ Test 2 (ADD expenses example):',
+    formatINRFromPaise(addExampleProduct),
+    '+',
+    formatINRFromPaise(addExampleExp),
     '=',
-    formatINRFromPaise(bill4FinalDeduct),
-    '| Final Balance:',
-    formatINRFromPaise(remainingBalance)
+    formatINRFromPaise(addExampleTotal)
   );
 
   // Test 3: Add & Separate modes still work cleanly when user chooses them

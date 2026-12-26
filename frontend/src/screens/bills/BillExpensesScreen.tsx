@@ -67,7 +67,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
   const [additionalInterestInput, setAdditionalInterestInput] = useState('');
   const [interestNote, setInterestNote] = useState('');
   const [expenseTreatment, setExpenseTreatment] = useState<ExpenseTreatment>(
-    settings?.defaultExpenseTreatment || 'deduct'
+    settings?.defaultExpenseTreatment || 'add'
   );
 
   // 4 Fixed Expenses
@@ -103,7 +103,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
       setPreviousBalancePaise(full.accountSummary.openingBalancePaise);
       setAlreadyPaidOnBillPaise(full.accountSummary.paymentsReceivedPaise);
       setExistingInterestPaise(full.accountSummary.interestAndAdjustmentsPaise);
-      setExpenseTreatment(full.bill.expenseTreatment || settings?.defaultExpenseTreatment || 'deduct');
+      setExpenseTreatment(full.bill.expenseTreatment || settings?.defaultExpenseTreatment || 'add');
 
       const exps = full.expenses;
       const ice = exps.find((e) => e.category === 'ice');
@@ -543,8 +543,8 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
             value={expenseTreatment}
             onValueChange={(v) => setExpenseTreatment(v as ExpenseTreatment)}
             buttons={[
-              { value: 'deduct', label: 'Deduct (−)' },
               { value: 'add', label: 'Add (+)' },
+              { value: 'deduct', label: 'Deduct (−)' },
               { value: 'separate', label: 'Separate' },
             ]}
           />
