@@ -1,10 +1,12 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { Animated, Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, IconButton, Snackbar, Text } from 'react-native-paper';
+import { Button, Dialog, IconButton, Portal, SegmentedButtons, Snackbar, Text, TextInput } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { authApi } from '../../api/authApi';
+import { getApiErrorMessage } from '../../api/client';
 import { APP_LOGO } from '../../components/AnimatedLoader';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { FadeSlideIn } from '../../components/FadeSlideIn';
@@ -12,6 +14,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import type { RootStackParamList } from '../../navigation/types';
+import type { UserRole } from '../../types/api';
 import { offlineQueue } from '../../utils/offlineQueue';
 import { customersApi } from '../../api/customersApi';
 import { customerCache } from '../../utils/storage';
@@ -119,14 +122,25 @@ const MenuCard: React.FC<MenuCardProps> = ({
 };
 
 export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
-  const { signOut } = useAuth();
+  const { user, signOut } = useAuth();
   const { appName, businessName } = useSettings();
   const { palette, isDark, toggleTheme } = useAppTheme();
+  const isAdmin = user?.role === 'admin';
 
   const [queuedCount, setQueuedCount] = useState(0);
   const [syncing, setSyncing] = useState(false);
   const [snackMsg, setSnackMsg] = useState('');
   const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
+
+  // Add Client / Staff Login Dialog (admin only)
+  const [addUserVisible, setAddUserVisible] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [newRole, setNewRole] = useState<UserRole>('staff');
+  const [newUserError, setNewUserError] = useState('');
+  const [creatingUser, setCreatingUser] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -156,6 +170,43 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
     }
   };
 
+  const handleCreateClientLogin = async () => {
+    setNewUserError('');
+    if (!newName.trim()) {
+      setNewUserError('Please enter a name.');
+      return;
+    }
+    if (!newEmail.trim() && !newPhone.trim()) {
+      setNewUserError('Enter an email ID or mobile number.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      setNewUserError('Password must be at least 6 characters.');
+      return;
+    }
+    setCreatingUser(true);
+    try {
+      await authApi.register({
+        name: newName.trim(),
+        email: newEmail.trim() || undefined,
+        phone: newPhone.trim() || undefined,
+        password: newPassword,
+        role: newRole,
+      });
+      const loginId = newEmail.trim() || newPhone.trim();
+      setNewName('');
+      setNewEmail('');
+      setNewPhone('');
+      setNewPassword('');
+      setAddUserVisible(false);
+      setSnackMsg(`Login created! Share "${loginId}" and password with your client.`);
+    } catch (err) {
+      setNewUserError(getApiErrorMessage(err));
+    } finally {
+      setCreatingUser(false);
+    }
+  };
+
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: palette.primaryDark }]}>
       {/* Royal Navy Header with Champagne Gold Crest & Trim */}
@@ -174,6 +225,17 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
           </View>
         </View>
         <View style={styles.headerActions}>
+          {isAdmin ? (
+            <IconButton
+              icon="account-plus-outline"
+              iconColor={palette.goldLight}
+              size={22}
+              onPress={() => {
+                setNewUserError('');
+                setAddUserVisible(true);
+              }}
+            />
+          ) : null}
           <IconButton
             icon={isDark ? 'weather-sunny' : 'weather-night'}
             iconColor={palette.goldLight}
@@ -259,39 +321,81 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
           delay={270}
           onPress={() => navigation.navigate('ExpensesOverview')}
         />
-
-        <FadeSlideIn delay={340} offsetY={14}>
-          <View
-            style={[
-              styles.guideCard,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.cardBorder,
-                borderLeftColor: palette.gold,
-              },
-            ]}
-          >
-            <Text
-              variant="titleSmall"
-              style={{ fontWeight: '800', color: palette.primary, marginBottom: 8, letterSpacing: 0.2 }}
-            >
-              Simple 4-Step Bill Guide
-            </Text>
-            <Text variant="bodySmall" style={[styles.guideStep, { color: palette.textSecondary }]}>
-              1. Fill customer, vehicle & boxes in Create New Tuple
-            </Text>
-            <Text variant="bodySmall" style={[styles.guideStep, { color: palette.textSecondary }]}>
-              2. Enter deduction % (default 5%) & rate per kg
-            </Text>
-            <Text variant="bodySmall" style={[styles.guideStep, { color: palette.textSecondary }]}>
-              3. Add expenses, amount received & optional interest
-            </Text>
-            <Text variant="bodySmall" style={[styles.guideStep, { color: palette.textSecondary }]}>
-              4. Save to ledger & share screenshot or PDF on WhatsApp
-            </Text>
-          </View>
-        </FadeSlideIn>
       </ScrollView>
+
+      <Portal>
+        <Dialog visible={addUserVisible} onDismiss={() => setAddUserVisible(false)}>
+          <Dialog.Title>Add Client / Staff Login</Dialog.Title>
+          <Dialog.Content>
+            <Text variant="bodySmall" style={{ color: palette.textSecondary, marginBottom: 10 }}>
+              Create an email & password to share with your client or staff.
+            </Text>
+            <TextInput
+              mode="outlined"
+              dense
+              label="Name *"
+              placeholder="e.g. Client Account"
+              value={newName}
+              onChangeText={setNewName}
+              style={{ marginBottom: 8 }}
+            />
+            <TextInput
+              mode="outlined"
+              dense
+              label="Email ID"
+              placeholder="e.g. client@aparnaseafoods.com"
+              value={newEmail}
+              onChangeText={setNewEmail}
+              autoCapitalize="none"
+              keyboardType="email-address"
+              style={{ marginBottom: 8 }}
+            />
+            <TextInput
+              mode="outlined"
+              dense
+              label="Mobile (Optional)"
+              value={newPhone}
+              onChangeText={setNewPhone}
+              keyboardType="phone-pad"
+              style={{ marginBottom: 8 }}
+            />
+            <TextInput
+              mode="outlined"
+              dense
+              label="Password * (min 6 chars)"
+              value={newPassword}
+              onChangeText={setNewPassword}
+              autoCapitalize="none"
+              style={{ marginBottom: 10 }}
+            />
+            <SegmentedButtons
+              value={newRole}
+              onValueChange={(v) => setNewRole(v as UserRole)}
+              density="small"
+              buttons={[
+                { value: 'staff', label: 'Staff / Client' },
+                { value: 'admin', label: 'Admin' },
+              ]}
+            />
+            {newUserError ? (
+              <Text variant="bodySmall" style={{ color: palette.danger, marginTop: 8 }}>
+                {newUserError}
+              </Text>
+            ) : null}
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setAddUserVisible(false)}>Cancel</Button>
+            <Button
+              mode="contained"
+              loading={creatingUser}
+              disabled={creatingUser}
+              onPress={() => void handleCreateClientLogin()}
+            >
+              Create Login
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
 
       <ConfirmDialog
         visible={logoutDialogVisible}
