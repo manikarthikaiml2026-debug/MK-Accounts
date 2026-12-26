@@ -1,0 +1,396 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Button,
+  Chip,
+  Dialog,
+  Portal,
+  SegmentedButtons,
+  Snackbar,
+  Text,
+  TextInput,
+} from 'react-native-paper';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { customersApi, paymentsApi } from '../../api/customersApi';
+import { getApiErrorMessage } from '../../api/client';
+import { ErrorBanner } from '../../components/ErrorBanner';
+import { useAppTheme } from '../../context/ThemeContext';
+import type { RootStackParamList } from '../../navigation/types';
+import type { CustomerLedgerResponse, PaymentMethod } from '../../types/api';
+import { makeClientRequestId, rupeesToPaise } from '../../utils/calculation';
+import { formatDisplayDate, formatINR, toISODateInput } from '../../utils/format';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'CustomerLedger'>;
+
+export const CustomerLedgerScreen: React.FC<Props> = ({ route }) => {
+  const { customerId } = route.params;
+  const { palette } = useAppTheme();
+
+  const [ledger, setLedger] = useState<CustomerLedgerResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [snackMsg, setSnackMsg] = useState('');
+
+  // Simple inline Add Payment Dialog
+  const [payVisible, setPayVisible] = useState(false);
+  const [payAmount, setPayAmount] = useState('');
+  const [payDate, setPayDate] = useState(toISODateInput(new Date()));
+  const [payMethod, setPayMethod] = useState<PaymentMethod>('bank_transfer');
+  const [payRef, setPayRef] = useState('');
+  const [savingPay, setSavingPay] = useState(false);
+
+  // Interest / Adjustment Dialog
+  const [adjVisible, setAdjVisible] = useState(false);
+  const [adjType, setAdjType] = useState<'interest' | 'adjustment'>('interest');
+  const [adjDir, setAdjDir] = useState<'debit' | 'credit'>('debit');
+  const [adjAmount, setAdjAmount] = useState('');
+  const [adjDate, setAdjDate] = useState(toISODateInput(new Date()));
+  const [adjDesc, setAdjDesc] = useState('');
+  const [adjReason, setAdjReason] = useState('');
+  const [savingAdj, setSavingAdj] = useState(false);
+
+  const load = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
+    setErrorMsg('');
+    try {
+      const data = await customersApi.getLedger(customerId);
+      setLedger(data);
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [customerId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleAddPayment = async () => {
+    const amountPaise = rupeesToPaise(payAmount);
+    if (amountPaise <= 0) {
+      setErrorMsg('Enter a payment amount greater than zero.');
+      return;
+    }
+    setSavingPay(true);
+    try {
+      await paymentsApi.create({
+        customerId,
+        paymentDate: payDate,
+        amountPaise,
+        method: payMethod,
+        referenceNumber: payRef.trim() || undefined,
+        clientRequestId: makeClientRequestId('pay'),
+      });
+      setPayAmount('');
+      setPayRef('');
+      setPayVisible(false);
+      setSnackMsg('Payment added & balance updated.');
+      void load();
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err));
+    } finally {
+      setSavingPay(false);
+    }
+  };
+
+  const handleAddAdjustment = async () => {
+    const amountPaise = rupeesToPaise(adjAmount);
+    if (amountPaise <= 0) {
+      setErrorMsg('Enter an amount greater than zero.');
+      return;
+    }
+    if (!adjDesc.trim() || !adjReason.trim()) {
+      setErrorMsg('Description and reason are required.');
+      return;
+    }
+    setSavingAdj(true);
+    try {
+      await customersApi.addAdjustment(customerId, {
+        entryType: adjType,
+        direction: adjDir,
+        amountPaise,
+        entryDate: adjDate,
+        description: adjDesc.trim(),
+        reason: adjReason.trim(),
+      });
+      setAdjAmount('');
+      setAdjDesc('');
+      setAdjReason('');
+      setAdjVisible(false);
+      setSnackMsg('Entry added to balance.');
+      void load();
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err));
+    } finally {
+      setSavingAdj(false);
+    }
+  };
+
+  if (loading || !ledger) {
+    return (
+      <View style={[styles.center, { backgroundColor: palette.background }]}>
+        {errorMsg ? <ErrorBanner message={errorMsg} onRetry={() => void load()} /> : <ActivityIndicator size="large" />}
+      </View>
+    );
+  }
+
+  const { customer, summary, entries } = ledger;
+
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: palette.background }}
+      contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}
+    >
+      {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
+
+      <View style={[styles.heroCard, { backgroundColor: palette.primary }]}>
+        <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13 }}>
+          {customer.name} {customer.phone ? `· ${customer.phone}` : ''}
+        </Text>
+        <Text style={{ color: '#FFFFFF', fontSize: 30, fontWeight: '800', marginVertical: 4 }}>
+          {formatINR(summary.closingBalancePaise)}
+        </Text>
+        <Text style={{ color: 'rgba(255,255,255,0.82)', fontSize: 12 }}>
+          Current Balance
+        </Text>
+
+        <View style={styles.heroStats}>
+          <View>
+            <Text style={styles.heroStatLbl}>Bills</Text>
+            <Text style={styles.heroStatVal}>{formatINR(summary.totalBilledPaise)}</Text>
+          </View>
+          <View>
+            <Text style={styles.heroStatLbl}>Interest/Adj</Text>
+            <Text style={styles.heroStatVal}>{formatINR(summary.totalInterestAdjustmentsPaise)}</Text>
+          </View>
+          <View>
+            <Text style={styles.heroStatLbl}>Paid</Text>
+            <Text style={styles.heroStatVal}>{formatINR(summary.totalPaymentsPaise)}</Text>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.btnRow}>
+        <Button
+          mode="contained"
+          icon="cash-plus"
+          onPress={() => setPayVisible(true)}
+          style={{ width: '48.5%', borderRadius: 12 }}
+        >
+          Add Payment
+        </Button>
+        <Button
+          mode="outlined"
+          icon="percent"
+          onPress={() => setAdjVisible(true)}
+          style={{ width: '48.5%', borderRadius: 12 }}
+        >
+          Interest / Adjust
+        </Button>
+      </View>
+
+      <Text variant="titleMedium" style={[styles.sectionTitle, { color: palette.textPrimary }]}>
+        History ({entries.length})
+      </Text>
+
+      {entries.map((e) => {
+        const isDebit = e.debitPaise > 0;
+        return (
+          <View
+            key={e._id}
+            style={[
+              styles.entryCard,
+              { backgroundColor: palette.surface, borderColor: palette.cardBorder },
+            ]}
+          >
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <View style={styles.rowStart}>
+                <Chip compact style={{ marginRight: 6, backgroundColor: palette.surfaceVariant }}>
+                  {e.entryType.toUpperCase()}
+                </Chip>
+                <Text variant="bodySmall" style={{ color: palette.textSecondary }}>
+                  {formatDisplayDate(e.entryDate)}
+                </Text>
+              </View>
+              <Text variant="bodyMedium" style={{ fontWeight: '600', color: palette.textPrimary, marginTop: 4 }}>
+                {e.description}
+              </Text>
+              {e.reason ? (
+                <Text variant="bodySmall" style={{ color: palette.textSecondary }}>
+                  {e.reason}
+                </Text>
+              ) : null}
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text
+                variant="titleSmall"
+                style={{
+                  fontWeight: '800',
+                  color: isDebit ? palette.danger : palette.success,
+                }}
+              >
+                {isDebit ? `+${formatINR(e.debitPaise)}` : `−${formatINR(e.creditPaise)}`}
+              </Text>
+              <Text variant="bodySmall" style={{ color: palette.textSecondary, marginTop: 2 }}>
+                Bal: {formatINR(e.balanceAfterPaise)}
+              </Text>
+            </View>
+          </View>
+        );
+      })}
+
+      {entries.length === 0 ? (
+        <Text style={{ textAlign: 'center', color: palette.textSecondary, marginVertical: 20 }}>
+          No entries yet.
+        </Text>
+      ) : null}
+
+      <Portal>
+        <Dialog visible={payVisible} onDismiss={() => setPayVisible(false)}>
+          <Dialog.Title>Add Payment Received</Dialog.Title>
+          <Dialog.Content>
+            <TextInput
+              mode="outlined"
+              label="Amount (₹) *"
+              value={payAmount}
+              onChangeText={setPayAmount}
+              keyboardType="decimal-pad"
+              style={styles.input}
+            />
+            <TextInput
+              mode="outlined"
+              label="Date (YYYY-MM-DD)"
+              value={payDate}
+              onChangeText={setPayDate}
+              style={styles.input}
+            />
+            <SegmentedButtons
+              value={payMethod}
+              onValueChange={(v) => setPayMethod(v as PaymentMethod)}
+              density="small"
+              buttons={[
+                { value: 'cash', label: 'Cash' },
+                { value: 'upi', label: 'UPI' },
+                { value: 'bank_transfer', label: 'Bank' },
+              ]}
+              style={{ marginBottom: 10 }}
+            />
+            <TextInput
+              mode="outlined"
+              label="Reference / Note (Optional)"
+              value={payRef}
+              onChangeText={setPayRef}
+              placeholder="e.g. SBI A/c"
+            />
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setPayVisible(false)}>Cancel</Button>
+            <Button mode="contained" loading={savingPay} onPress={() => void handleAddPayment()}>
+              Save Payment
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+
+        <Dialog visible={adjVisible} onDismiss={() => setAdjVisible(false)}>
+          <Dialog.Title>Interest / Adjustment</Dialog.Title>
+          <Dialog.Content>
+            <SegmentedButtons
+              value={adjType}
+              onValueChange={(v) => setAdjType(v as 'interest' | 'adjustment')}
+              density="small"
+              buttons={[
+                { value: 'interest', label: 'Interest' },
+                { value: 'adjustment', label: 'Adjustment' },
+              ]}
+              style={{ marginBottom: 10 }}
+            />
+            <SegmentedButtons
+              value={adjDir}
+              onValueChange={(v) => setAdjDir(v as 'debit' | 'credit')}
+              density="small"
+              buttons={[
+                { value: 'debit', label: 'Add (+)' },
+                { value: 'credit', label: 'Subtract (−)' },
+              ]}
+              style={{ marginBottom: 10 }}
+            />
+            <TextInput
+              mode="outlined"
+              label="Amount (₹) *"
+              value={adjAmount}
+              onChangeText={setAdjAmount}
+              keyboardType="decimal-pad"
+              style={styles.input}
+            />
+            <TextInput
+              mode="outlined"
+              label="Date (YYYY-MM-DD)"
+              value={adjDate}
+              onChangeText={setAdjDate}
+              style={styles.input}
+            />
+            <TextInput
+              mode="outlined"
+              label="Note *"
+              value={adjDesc}
+              onChangeText={setAdjDesc}
+              placeholder="e.g. Monthly interest"
+              style={styles.input}
+            />
+            <TextInput
+              mode="outlined"
+              label="Reason *"
+              value={adjReason}
+              onChangeText={setAdjReason}
+              placeholder="Short reason"
+            />
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setAdjVisible(false)}>Cancel</Button>
+            <Button mode="contained" loading={savingAdj} onPress={() => void handleAddAdjustment()}>
+              Save
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
+
+      <Snackbar visible={!!snackMsg} onDismiss={() => setSnackMsg('')} duration={2500}>
+        {snackMsg}
+      </Snackbar>
+    </ScrollView>
+  );
+};
+
+const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  content: { padding: 14, paddingBottom: 32 },
+  heroCard: { borderRadius: 18, padding: 18, marginBottom: 12 },
+  heroStats: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.22)',
+    marginTop: 12,
+    paddingTop: 10,
+  },
+  heroStatLbl: { color: 'rgba(255,255,255,0.75)', fontSize: 11 },
+  heroStatVal: { color: '#FFFFFF', fontWeight: '700', fontSize: 14, marginTop: 1 },
+  btnRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 },
+  sectionTitle: { fontWeight: '700', marginBottom: 8 },
+  entryCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 12,
+    marginBottom: 8,
+  },
+  rowStart: { flexDirection: 'row', alignItems: 'center' },
+  input: { marginBottom: 10 },
+});

@@ -1,0 +1,463 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Button,
+  Chip,
+  Divider,
+  Snackbar,
+  Text,
+} from 'react-native-paper';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { billsApi } from '../../api/billsApi';
+import { getApiErrorMessage } from '../../api/client';
+import { BillStepper } from '../../components/BillStepper';
+import { ErrorBanner } from '../../components/ErrorBanner';
+import { useAuth } from '../../context/AuthContext';
+import { useAppTheme } from '../../context/ThemeContext';
+import type { RootStackParamList } from '../../navigation/types';
+import type { FullTransactionPayload } from '../../types/api';
+import { formatDisplayDate, formatINR } from '../../utils/format';
+import {
+  generateTransactionPdf,
+  printTransactionPdf,
+  shareTransactionPdf,
+  shareViaWhatsAppText,
+} from '../../utils/pdfTemplate';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'BillSummary'>;
+
+export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
+  const { billId } = route.params;
+  const { user } = useAuth();
+  const { palette } = useAppTheme();
+  const isAdmin = user?.role === 'admin';
+
+  const [data, setData] = useState<FullTransactionPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [snackMsg, setSnackMsg] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const full = await billsApi.getById(billId);
+      setData(full);
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [billId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleFinalize = async (lock = false) => {
+    setBusy(true);
+    setErrorMsg('');
+    try {
+      const updated = await billsApi.finalize(billId, lock);
+      setData(updated);
+      setSnackMsg(
+        lock
+          ? 'Transaction saved, posted to ledger & locked!'
+          : 'Transaction saved & posted to customer ledger!'
+      );
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleLock = async () => {
+    if (!data) return;
+    setBusy(true);
+    try {
+      const updated = await billsApi.toggleLock(billId, !data.bill.isLocked);
+      setData(updated);
+      setSnackMsg(updated.bill.isLocked ? 'Transaction locked.' : 'Transaction unlocked for editing.');
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDuplicate = async () => {
+    setBusy(true);
+    try {
+      const dup = await billsApi.duplicate(billId);
+      setSnackMsg(`Created draft Bill #${dup.bill.billNumber}`);
+      navigation.replace('BillEntry', { billId: dup.bill._id });
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePdfAction = async (action: 'download' | 'share' | 'print' | 'whatsapp') => {
+    if (!data) return;
+    setBusy(true);
+    setErrorMsg('');
+    try {
+      if (action === 'download') {
+        await generateTransactionPdf(data);
+        setSnackMsg('PDF generated! Tap Share PDF to save/send it.');
+      } else if (action === 'share') {
+        await shareTransactionPdf(data);
+      } else if (action === 'print') {
+        await printTransactionPdf(data);
+      } else {
+        await shareViaWhatsAppText(data);
+      }
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading || !data) {
+    return (
+      <View style={[styles.center, { backgroundColor: palette.background }]}>
+        {errorMsg ? <ErrorBanner message={errorMsg} onRetry={() => void load()} /> : <ActivityIndicator size="large" />}
+      </View>
+    );
+  }
+
+  const { bill, items, calculation, expenses, accountSummary, business, auditLogs } = data;
+
+  return (
+    <View style={[styles.flex, { backgroundColor: palette.background }]}>
+      <BillStepper
+        current={4}
+        onStepPress={(step) => {
+          if (step === 1) navigation.navigate('BillEntry', { billId });
+          if (step === 2) navigation.navigate('BillCalculation', { billId });
+          if (step === 3) navigation.navigate('BillExpenses', { billId });
+        }}
+      />
+
+      <ScrollView contentContainerStyle={styles.content}>
+        {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
+
+        {/* Status Header */}
+        <View style={[styles.banner, { backgroundColor: palette.primary }]}>
+          <View style={styles.rowBetween}>
+            <View>
+              <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12 }}>
+                {business.businessName}
+              </Text>
+              <Text variant="headlineSmall" style={{ color: '#FFFFFF', fontWeight: '800' }}>
+                Bill #{bill.billNumber}
+              </Text>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Chip compact style={{ backgroundColor: 'rgba(255,255,255,0.2)' }} textStyle={{ color: '#FFF', fontWeight: '700' }}>
+                {bill.status.replace('_', ' ').toUpperCase()}
+              </Chip>
+              {bill.isLocked ? (
+                <Text style={{ color: '#FDE68A', fontSize: 11, fontWeight: '700', marginTop: 4 }}>
+                  🔒 LOCKED
+                </Text>
+              ) : null}
+            </View>
+          </View>
+          <Text style={{ color: '#FFFFFF', fontSize: 24, fontWeight: '800', marginTop: 8 }}>
+            {formatINR(bill.finalTransactionAmountPaise)}
+          </Text>
+          <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12 }}>
+            {formatDisplayDate(bill.billDate)} · {bill.customerNameSnapshot} · {bill.vehicleNumber}
+          </Text>
+        </View>
+
+        {/* Edit Navigation Chips */}
+        <View style={styles.editRow}>
+          <Button
+            mode="outlined"
+            compact
+            disabled={bill.isLocked}
+            onPress={() => navigation.navigate('BillEntry', { billId })}
+          >
+            Edit Bill
+          </Button>
+          <Button
+            mode="outlined"
+            compact
+            disabled={bill.isLocked}
+            onPress={() => navigation.navigate('BillCalculation', { billId })}
+          >
+            Edit Calc
+          </Button>
+          <Button
+            mode="outlined"
+            compact
+            disabled={bill.isLocked}
+            onPress={() => navigation.navigate('BillExpenses', { billId })}
+          >
+            Edit Exp
+          </Button>
+        </View>
+
+        {/* A. Bill Details */}
+        <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.cardBorder }]}>
+          <Text variant="titleSmall" style={[styles.sectionTitle, { color: palette.primary }]}>
+            A. Bill Details
+          </Text>
+          <KV label="Customer (To)" value={bill.customerNameSnapshot} />
+          <KV label="Vehicle Number" value={bill.vehicleNumber} />
+          <KV label="Driver Name" value={bill.driverName || '-'} />
+          <KV label="Driver Mobile" value={bill.driverMobile || '-'} />
+        </View>
+
+        {/* B. Particulars */}
+        <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.cardBorder }]}>
+          <Text variant="titleSmall" style={[styles.sectionTitle, { color: palette.primary }]}>
+            B. Particulars ({bill.totalBoxes} boxes · {bill.totalGrossWeight.toFixed(1)} kg)
+          </Text>
+          {items.map((it) => (
+            <View key={it._id || it.serialNumber} style={[styles.lineRow, { borderBottomColor: palette.cardBorder }]}>
+              <Text style={{ flex: 1, color: palette.textPrimary }}>
+                {it.serialNumber}. {it.particulars} {it.count ? `(${it.count})` : ''}
+              </Text>
+              <Text style={{ color: palette.textSecondary, marginRight: 10 }}>
+                {it.boxes} bx
+              </Text>
+              <Text style={{ fontWeight: '700', color: palette.textPrimary }}>
+                {it.totalWeight.toFixed(1)} kg
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        {/* C. Weight & Amount Calculation */}
+        <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.cardBorder }]}>
+          <Text variant="titleSmall" style={[styles.sectionTitle, { color: palette.primary }]}>
+            C. Weight & Amount Calculation
+          </Text>
+          {(calculation?.rows ?? []).map((r, i) => (
+            <View key={r._id || i} style={[styles.lineRow, { borderBottomColor: palette.cardBorder }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontWeight: '600', color: palette.textPrimary }}>
+                  {r.particulars} {r.isNetWeightAdjusted ? '• Adjusted' : ''}
+                </Text>
+                <Text variant="bodySmall" style={{ color: palette.textSecondary }}>
+                  {r.grossWeight.toFixed(1)} − {r.deductionPercent}% = {r.netWeight.toFixed(1)} kg ×{' '}
+                  {formatINR(r.ratePaise)}
+                </Text>
+              </View>
+              <Text style={{ fontWeight: '700', color: palette.primary }}>
+                {formatINR(r.amountPaise)}
+              </Text>
+            </View>
+          ))}
+          {!calculation ? (
+            <Text variant="bodySmall" style={{ color: palette.danger }}>
+              Calculation not saved yet. Tap "Edit Calc".
+            </Text>
+          ) : null}
+        </View>
+
+        {/* D. Expenses */}
+        <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.cardBorder }]}>
+          <Text variant="titleSmall" style={[styles.sectionTitle, { color: palette.primary }]}>
+            D. Expenses ({bill.expenseTreatment})
+          </Text>
+          {expenses
+            .filter((e) => e.amountPaise > 0)
+            .map((e, i) => (
+              <View key={e._id || i} style={[styles.lineRow, { borderBottomColor: palette.cardBorder }]}>
+                <Text style={{ flex: 1, color: palette.textPrimary }}>
+                  {e.name}
+                  {e.quantity && e.ratePaise ? ` (${e.quantity} × ${formatINR(e.ratePaise)})` : ''}
+                </Text>
+                <Text style={{ fontWeight: '700', color: palette.textPrimary }}>
+                  {formatINR(e.amountPaise)}
+                </Text>
+              </View>
+            ))}
+          <KV label="Total Expenses" value={formatINR(bill.totalExpensesPaise)} bold />
+        </View>
+
+        {/* E. Financial & Account Summary */}
+        <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.cardBorder }]}>
+          <Text variant="titleSmall" style={[styles.sectionTitle, { color: palette.primary }]}>
+            E. Financial & Account Summary
+          </Text>
+          <KV label="Product Amount" value={formatINR(bill.productAmountPaise)} />
+          <KV label="Expenses" value={formatINR(bill.totalExpensesPaise)} />
+          <KV label="Final Transaction Amount" value={formatINR(bill.finalTransactionAmountPaise)} bold />
+          <Divider style={{ marginVertical: 8 }} />
+          <KV label="Previous Balance (O.B)" value={formatINR(accountSummary.openingBalancePaise)} />
+          <KV label="Total (Today + Previous)" value={formatINR(accountSummary.openingBalancePaise + (accountSummary.billAmountPaise || bill.finalTransactionAmountPaise))} bold />
+          <KV label="Amount Received" value={formatINR(accountSummary.paymentsReceivedPaise)} color={palette.success} />
+          <KV label="Interest / Adjustments" value={formatINR(accountSummary.interestAndAdjustmentsPaise)} />
+          <KV label="T Balance (Closing Balance)" value={formatINR(accountSummary.closingBalancePaise)} bold color={palette.danger} />
+        </View>
+
+        {/* Finalize / Lock */}
+        <View style={styles.btnStack}>
+          <Button
+            mode="contained"
+            icon="check-decagram"
+            loading={busy}
+            disabled={busy}
+            onPress={() => void handleFinalize(false)}
+            style={styles.fullBtn}
+            contentStyle={{ paddingVertical: 5 }}
+          >
+            {bill.status === 'finalized' ? 'Update Ledger Entry' : 'Save Transaction to Ledger'}
+          </Button>
+
+          <View style={[styles.rowBetween, { marginTop: 8 }]}>
+            <Button
+              mode="contained-tonal"
+              icon="file-pdf-box"
+              disabled={busy}
+              onPress={() => void handlePdfAction('share')}
+              style={{ width: '48.5%', borderRadius: 12 }}
+            >
+              Share PDF
+            </Button>
+            <Button
+              mode="contained-tonal"
+              icon="printer"
+              disabled={busy}
+              onPress={() => void handlePdfAction('print')}
+              style={{ width: '48.5%', borderRadius: 12 }}
+            >
+              Print PDF
+            </Button>
+          </View>
+
+          <View style={[styles.rowBetween, { marginTop: 8 }]}>
+            <Button
+              mode="outlined"
+              icon="whatsapp"
+              disabled={busy}
+              onPress={() => void handlePdfAction('whatsapp')}
+              style={{ width: '48.5%', borderRadius: 12 }}
+            >
+              WhatsApp Text
+            </Button>
+            <Button
+              mode="outlined"
+              icon="download"
+              disabled={busy}
+              onPress={() => void handlePdfAction('download')}
+              style={{ width: '48.5%', borderRadius: 12 }}
+            >
+              Generate PDF
+            </Button>
+          </View>
+
+          <View style={[styles.rowBetween, { marginTop: 8 }]}>
+            <Button
+              mode="text"
+              icon="content-copy"
+              disabled={busy}
+              onPress={() => void handleDuplicate()}
+            >
+              Duplicate Bill
+            </Button>
+            {isAdmin ? (
+              <Button
+                mode="text"
+                icon={bill.isLocked ? 'lock-open-outline' : 'lock-outline'}
+                disabled={busy}
+                onPress={() => void handleToggleLock()}
+              >
+                {bill.isLocked ? 'Unlock Bill' : 'Lock Bill'}
+              </Button>
+            ) : null}
+          </View>
+        </View>
+
+        {/* Audit History */}
+        {auditLogs.length > 0 ? (
+          <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.cardBorder, marginTop: 12 }]}>
+            <Text variant="titleSmall" style={[styles.sectionTitle, { color: palette.primary }]}>
+              Audit History
+            </Text>
+            {auditLogs.slice(0, 8).map((log) => (
+              <Text key={log._id} variant="bodySmall" style={{ color: palette.textSecondary, marginBottom: 4 }}>
+                • {formatDisplayDate(log.createdAt)} — {log.entityType} {log.action.toUpperCase()} by{' '}
+                {log.performedByName || 'User'}
+                {log.reason ? ` (${log.reason})` : ''}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+      </ScrollView>
+
+      <Snackbar visible={!!snackMsg} onDismiss={() => setSnackMsg('')} duration={2800}>
+        {snackMsg}
+      </Snackbar>
+    </View>
+  );
+};
+
+const KV: React.FC<{ label: string; value: string; bold?: boolean; color?: string }> = ({
+  label,
+  value,
+  bold,
+  color,
+}) => {
+  const { palette } = useAppTheme();
+  return (
+    <View style={styles.kvRow}>
+      <Text variant="bodyMedium" style={{ color: palette.textSecondary }}>
+        {label}
+      </Text>
+      <Text
+        variant="bodyMedium"
+        style={{
+          color: color || palette.textPrimary,
+          fontWeight: bold ? '800' : '600',
+        }}
+      >
+        {value}
+      </Text>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  content: { padding: 14, paddingBottom: 36 },
+  banner: { borderRadius: 18, padding: 16, marginBottom: 12 },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  editRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  card: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    marginBottom: 12,
+  },
+  sectionTitle: { fontWeight: '700', marginBottom: 8 },
+  kvRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 4,
+  },
+  lineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 7,
+    borderBottomWidth: 1,
+  },
+  btnStack: { marginTop: 4 },
+  fullBtn: { borderRadius: 12 },
+});
