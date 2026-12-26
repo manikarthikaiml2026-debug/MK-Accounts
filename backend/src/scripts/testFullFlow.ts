@@ -227,9 +227,34 @@ async function runFullFlowTest() {
     assert.equal(b2Fin.json.data.accountSummary.interestAndAdjustmentsPaise, 0); // Bill #1's interest MUST NOT bleed into Bill #2!
     const expectedMkClosing2 = expectedMkClosing1 + toPaise(47500) + toPaise(1000);
     assert.equal(b2Fin.json.data.accountSummary.closingBalancePaise, expectedMkClosing2);
+
+    // 5b. Unlinked same-day Customer Ledger payment MUST appear ONLY ONCE (on last bill of day, NOT double-counted on Bill #1!)
+    const unlinkedPay = await req(baseUrl, 'POST', '/payments', {
+      customerId: mkId,
+      paymentDate: today,
+      amountPaise: toPaise(25000),
+      method: 'cash',
+      referenceNumber: 'Direct Cash',
+      clientRequestId: 'test_unlinked_same_day',
+    }, token);
+    assert.equal(unlinkedPay.status, 201);
+
+    const b1CheckAfterUnlinked = await req(baseUrl, 'GET', `/bills/${b1Id}`, undefined, token);
+    const b2CheckAfterUnlinked = await req(baseUrl, 'GET', `/bills/${b2Id}`, undefined, token);
+    const mkLedgerAfterUnlinked = await req(baseUrl, 'GET', `/customers/${mkId}/ledger`, undefined, token);
+    assert.equal(b1CheckAfterUnlinked.json.data.accountSummary.paymentsReceivedPaise, toPaise(1000000));
+    assert.equal(b2CheckAfterUnlinked.json.data.accountSummary.paymentsReceivedPaise, toPaise(25000));
+    assert.equal(
+      b2CheckAfterUnlinked.json.data.accountSummary.closingBalancePaise,
+      expectedMkClosing2 - toPaise(25000)
+    );
+    assert.equal(
+      mkLedgerAfterUnlinked.json.data.summary.closingBalancePaise,
+      expectedMkClosing2 - toPaise(25000)
+    );
     console.log(
-      '✅ 5. Same-day Bill #2 carry-forward & strict isolation verified! Closing =',
-      formatINRFromPaise(expectedMkClosing2)
+      '✅ 5. Same-day Bill #2 carry-forward, strict isolation & unlinked-payment single-count verified! Closing =',
+      formatINRFromPaise(expectedMkClosing2 - toPaise(25000))
     );
 
     // 6. Verify Mani Fishers & Karthik Fishers are 100% untouched (ZERO cross-customer merge!)

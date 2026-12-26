@@ -285,13 +285,21 @@ export async function getCustomerBalanceBeforeBill(params: {
 
     billAmountPaise = entries[billIdx].debitPaise - entries[billIdx].creditPaise;
 
-    // Payments & interest/adjustments strictly tied to this bill (or unlinked entries on the same day)
-    // so two bills for the SAME customer on the same day never double-count each other's payments.
+    // Determine if this bill is the last finalized bill on targetDay so unlinked same-day
+    // ledger payments/interest are attached cleanly ONCE and never double-counted across two bills.
+    const isLastBillOnTargetDay = !entries.slice(billIdx + 1).some(
+      (e) => e.entryType === 'bill' && e.billId && dayKey(e.entryDate) === targetDay
+    );
+
+    // Payments & interest/adjustments strictly tied to this bill (or unlinked same-day entries
+    // ONLY on the last bill of that day) so two bills for the SAME customer on the same day
+    // never double-count each other's payments or adjustments.
     for (let i = billIdx + 1; i < entries.length; i++) {
       const e = entries[i];
       const entryBillIdStr = e.billId ? e.billId.toString() : null;
       const linkedToThisBill = Boolean(targetBillIdStr && entryBillIdStr === targetBillIdStr);
-      const unlinkedSameDay = !entryBillIdStr && dayKey(e.entryDate) === targetDay;
+      const unlinkedSameDay =
+        isLastBillOnTargetDay && !entryBillIdStr && dayKey(e.entryDate) === targetDay;
 
       if (e.entryType === 'payment' && (linkedToThisBill || unlinkedSameDay)) {
         paymentsReceivedPaise += e.creditPaise - e.debitPaise;

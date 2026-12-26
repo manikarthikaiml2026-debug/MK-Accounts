@@ -22,6 +22,7 @@ import { billSessionCache } from '../../utils/billSessionCache';
 import { formatDisplayDate, formatINR } from '../../utils/format';
 import {
   generateTransactionPdf,
+  preloadPdfLogo,
   shareScreenshotOnWhatsApp,
   shareTransactionPdf,
 } from '../../utils/pdfTemplate';
@@ -60,6 +61,7 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
   }, [billId]);
 
   useEffect(() => {
+    preloadPdfLogo();
     void load();
   }, [load]);
 
@@ -125,9 +127,12 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
     try {
       if (action === 'download') {
         await generateTransactionPdf(data);
-        setSnackMsg('Choose "Save as PDF" to download your bill PDF.');
+        setSnackMsg(`Bill #${data.bill.billNumber} PDF downloaded!`);
       } else if (action === 'share') {
-        await shareTransactionPdf(data);
+        const result = await shareTransactionPdf(data);
+        if (result === 'downloaded') {
+          setSnackMsg(`Bill #${data.bill.billNumber} PDF downloaded! Attach it in WhatsApp to send.`);
+        }
       } else {
         const result = await shareScreenshotOnWhatsApp(data);
         if (result === 'downloaded') {

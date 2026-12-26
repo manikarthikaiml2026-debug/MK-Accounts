@@ -311,31 +311,144 @@ export function buildCompleteTransactionHTML(data: FullTransactionPayload): stri
 </html>`;
 }
 
-function openWebPrintWindow(html: string, title: string): void {
-  if (typeof window === 'undefined') return;
-  const win = window.open('', '_blank', 'width=900,height=1000');
-  if (!win) {
-    throw new Error('Please allow pop-ups in your browser to download/print the PDF.');
+/**
+ * Pre-warms the cached APARNA SEAFOODS logo image so Share PDF / Screenshot
+ * completes instantly inside the browser's user-gesture window.
+ */
+export function preloadPdfLogo(): void {
+  if (Platform.OS === 'web') {
+    void loadCachedLogoImage();
   }
-  const withTitle = html.replace('<head>', `<head><title>${escapeHtml(title)}</title>`);
-  win.document.open();
-  win.document.write(withTitle);
-  win.document.close();
-  win.focus();
-  setTimeout(() => {
-    try {
-      win.print();
-    } catch {
-      // User can still save as PDF manually
-    }
-  }, 350);
 }
 
 /**
- * Generates a royal, high-resolution (2x) structured PNG statement sheet for WhatsApp sharing.
- * Every table has aligned columns, crisp gold/navy styling, and explicit deduction/addition math.
+ * Pure zero-dependency PDF 1.4 builder wrapping crisp JPEG page images onto A4 pages
+ * (595.28 × 841.89 pt). Works on every mobile/desktop browser, WhatsApp preview,
+ * Adobe Acrobat, iOS Quick Look, and Android PDF viewer with exact ₹ Unicode rendering.
  */
-async function renderTransactionScreenshotBlob(data: FullTransactionPayload): Promise<Blob> {
+function buildPdfBytesFromJpegPages(
+  pages: Array<{ bytes: Uint8Array; widthPx: number; heightPx: number }>
+): Uint8Array {
+  const enc = new TextEncoder();
+  const chunks: Uint8Array[] = [];
+  const offsets: number[] = [0]; // index 0 unused; 1-based indirect objects
+  let bytePos = 0;
+
+  const pushBytes = (b: Uint8Array) => {
+    chunks.push(b);
+    bytePos += b.byteLength;
+  };
+  const pushAscii = (s: string) => pushBytes(enc.encode(s));
+
+  const startObj = (objNum: number) => {
+    offsets[objNum] = bytePos;
+    pushAscii(`${objNum} 0 obj\n`);
+  };
+  const endObj = () => pushAscii('\nendobj\n');
+
+  // PDF 1.4 header + binary marker comment
+  pushAscii('%PDF-1.4\n');
+  pushBytes(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+
+  const pageObjNums = pages.map((_, i) => 3 + i * 3);
+
+  // 1: Catalog
+  startObj(1);
+  pushAscii('<< /Type /Catalog /Pages 2 0 R >>');
+  endObj();
+
+  // 2: Pages
+  startObj(2);
+  pushAscii(`<< /Type /Pages /Kids [${pageObjNums.map((n) => `${n} 0 R`).join(' ')}] /Count ${pages.length} >>`);
+  endObj();
+
+  const a4W = 595.28;
+  const a4H = 841.89;
+  const margin = 18;
+  const maxW = a4W - margin * 2;
+  const maxH = a4H - margin * 2;
+
+  pages.forEach((p, i) => {
+    const pageObjNum = 3 + i * 3;
+    const imgObjNum = 4 + i * 3;
+    const contentObjNum = 5 + i * 3;
+
+    const scale = Math.min(maxW / p.widthPx, maxH / p.heightPx);
+    const drawW = p.widthPx * scale;
+    const drawH = p.heightPx * scale;
+    const drawX = (a4W - drawW) / 2;
+    const drawY = a4H - margin - drawH; // Top-aligned on A4 page
+
+    startObj(pageObjNum);
+    pushAscii(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${a4W} ${a4H}] /Resources << /XObject << /Im${i} ${imgObjNum} 0 R >> >> /Contents ${contentObjNum} 0 R >>`
+    );
+    endObj();
+
+    startObj(imgObjNum);
+    pushAscii(
+      `<< /Type /XObject /Subtype /Image /Width ${p.widthPx} /Height ${p.heightPx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.bytes.byteLength} >>\nstream\n`
+    );
+    pushBytes(p.bytes);
+    pushAscii('\nendstream');
+    endObj();
+
+    const stream = enc.encode(
+      `q\n${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} ${drawX.toFixed(2)} ${drawY.toFixed(2)} cm\n/Im${i} Do\nQ\n`
+    );
+    startObj(contentObjNum);
+    pushAscii(`<< /Length ${stream.byteLength} >>\nstream\n`);
+    pushBytes(stream);
+    pushAscii('\nendstream');
+    endObj();
+  });
+
+  const totalObjs = 2 + pages.length * 3;
+  const xrefOffset = bytePos;
+  pushAscii(`xref\n0 ${totalObjs + 1}\n`);
+  pushAscii('0000000000 65535 f \n');
+  for (let i = 1; i <= totalObjs; i++) {
+    pushAscii(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
+  }
+  pushAscii(`trailer\n<< /Size ${totalObjs + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`);
+
+  const out = new Uint8Array(bytePos);
+  let cursor = 0;
+  for (const c of chunks) {
+    out.set(c, cursor);
+    cursor += c.byteLength;
+  }
+  return out;
+}
+
+async function canvasToJpegBytes(canvas: HTMLCanvasElement, quality = 0.94): Promise<Uint8Array> {
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error('Failed to render PDF page image.'))),
+      'image/jpeg',
+      quality
+    );
+  });
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+function triggerWebBlobDownload(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+/**
+ * Generates a royal, high-resolution (2x) structured canvas for both WhatsApp PNG
+ * and real A4 binary PDF export. Every table has aligned columns and explicit math.
+ */
+async function renderTransactionCanvas(data: FullTransactionPayload): Promise<HTMLCanvasElement> {
   const { bill, items, calculation, expenses, accountSummary, business } = data;
   const width = 820;
   const pad = 28;
@@ -657,6 +770,11 @@ async function renderTransactionScreenshotBlob(data: FullTransactionPayload): Pr
     y + 26
   );
 
+  return canvas;
+}
+
+async function renderTransactionScreenshotBlob(data: FullTransactionPayload): Promise<Blob> {
+  const canvas = await renderTransactionCanvas(data);
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) resolve(blob);
@@ -665,17 +783,64 @@ async function renderTransactionScreenshotBlob(data: FullTransactionPayload): Pr
   });
 }
 
-export async function generateTransactionPdf(data: FullTransactionPayload): Promise<string> {
-  const safeNum = data.bill.billNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
-  const html = buildCompleteTransactionHTML(data);
+async function renderTransactionPdfBlob(data: FullTransactionPayload): Promise<Blob> {
+  const canvas = await renderTransactionCanvas(data);
+  // Slice across multiple A4 pages automatically if the bill has many items
+  const pageAspectH = Math.round((canvas.width * (841.89 - 36)) / (595.28 - 36));
+  const pages: Array<{ bytes: Uint8Array; widthPx: number; heightPx: number }> = [];
 
-  if (Platform.OS === 'web') {
-    openWebPrintWindow(html, `AparnaSeaFoods_Bill_${safeNum}`);
-    return `AparnaSeaFoods_Bill_${safeNum}.pdf`;
+  if (canvas.height <= pageAspectH * 1.04) {
+    pages.push({
+      bytes: await canvasToJpegBytes(canvas, 0.94),
+      widthPx: canvas.width,
+      heightPx: canvas.height,
+    });
+  } else {
+    for (let offsetY = 0; offsetY < canvas.height; offsetY += pageAspectH) {
+      const sliceH = Math.min(pageAspectH, canvas.height - offsetY);
+      const sliceCanvas = document.createElement('canvas');
+      sliceCanvas.width = canvas.width;
+      sliceCanvas.height = sliceH;
+      const sctx = sliceCanvas.getContext('2d');
+      if (!sctx) throw new Error('Could not create PDF page canvas.');
+      sctx.fillStyle = '#FFFFFF';
+      sctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+      sctx.drawImage(
+        canvas,
+        0,
+        offsetY,
+        canvas.width,
+        sliceH,
+        0,
+        0,
+        canvas.width,
+        sliceH
+      );
+      pages.push({
+        bytes: await canvasToJpegBytes(sliceCanvas, 0.94),
+        widthPx: sliceCanvas.width,
+        heightPx: sliceCanvas.height,
+      });
+    }
   }
 
+  const pdfBytes = buildPdfBytesFromJpegPages(pages);
+  return new Blob([pdfBytes as unknown as BlobPart], { type: 'application/pdf' });
+}
+
+export async function generateTransactionPdf(data: FullTransactionPayload): Promise<string> {
+  const safeNum = data.bill.billNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
+  const fileName = `AparnaSeaFoods_Bill_${safeNum}.pdf`;
+
+  if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    const pdfBlob = await renderTransactionPdfBlob(data);
+    triggerWebBlobDownload(pdfBlob, fileName);
+    return fileName;
+  }
+
+  const html = buildCompleteTransactionHTML(data);
   const { uri } = await Print.printToFileAsync({ html, base64: false });
-  const dest = `${FileSystem.cacheDirectory}AparnaSeaFoods_Bill_${safeNum}.pdf`;
+  const dest = `${FileSystem.cacheDirectory}${fileName}`;
   try {
     await FileSystem.deleteAsync(dest, { idempotent: true });
     await FileSystem.copyAsync({ from: uri, to: dest });
@@ -685,11 +850,36 @@ export async function generateTransactionPdf(data: FullTransactionPayload): Prom
   }
 }
 
-export async function shareTransactionPdf(data: FullTransactionPayload): Promise<string> {
+export async function shareTransactionPdf(
+  data: FullTransactionPayload
+): Promise<'shared' | 'downloaded' | 'cancelled'> {
   const safeNum = data.bill.billNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
-  if (Platform.OS === 'web') {
-    openWebPrintWindow(buildCompleteTransactionHTML(data), `AparnaSeaFoods_Bill_${safeNum}`);
-    return `AparnaSeaFoods_Bill_${safeNum}.pdf`;
+  const fileName = `AparnaSeaFoods_Bill_${safeNum}.pdf`;
+
+  if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    const pdfBlob = await renderTransactionPdfBlob(data);
+    const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+
+    const nav = navigator as Navigator & {
+      canShare?: (d?: { files?: File[] }) => boolean;
+    };
+
+    if (typeof nav.share === 'function' && (!nav.canShare || nav.canShare({ files: [pdfFile] }))) {
+      try {
+        await nav.share({
+          files: [pdfFile],
+          title: `${data.business.businessName} — Bill #${data.bill.billNumber}`,
+          text: buildShortTextSummary(data),
+        });
+        return 'shared';
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return 'cancelled';
+        // Fallback smoothly to direct PDF download if browser rejects share gesture
+      }
+    }
+
+    triggerWebBlobDownload(pdfBlob, fileName);
+    return 'downloaded';
   }
 
   const pdfUri = await generateTransactionPdf(data);
@@ -702,14 +892,26 @@ export async function shareTransactionPdf(data: FullTransactionPayload): Promise
     dialogTitle: `Share Bill #${data.bill.billNumber} PDF`,
     UTI: 'com.adobe.pdf',
   });
-  return pdfUri;
+  return 'shared';
 }
 
 export async function printTransactionPdf(data: FullTransactionPayload): Promise<void> {
   const html = buildCompleteTransactionHTML(data);
   if (Platform.OS === 'web') {
     const safeNum = data.bill.billNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
-    openWebPrintWindow(html, `AparnaSeaFoods_Bill_${safeNum}`);
+    const html = buildCompleteTransactionHTML(data);
+    const win = window.open('', '_blank', 'width=900,height=1000');
+    if (win) {
+      win.document.open();
+      win.document.write(html.replace('<head>', `<head><title>AparnaSeaFoods_Bill_${escapeHtml(safeNum)}</title>`));
+      win.document.close();
+      win.focus();
+      setTimeout(() => {
+        try { win.print(); } catch { /* ignore */ }
+      }, 350);
+    } else {
+      await generateTransactionPdf(data);
+    }
     return;
   }
   await Print.printAsync({ html });
