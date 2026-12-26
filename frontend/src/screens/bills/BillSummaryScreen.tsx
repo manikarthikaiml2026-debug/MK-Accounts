@@ -20,9 +20,8 @@ import type { FullTransactionPayload } from '../../types/api';
 import { formatDisplayDate, formatINR } from '../../utils/format';
 import {
   generateTransactionPdf,
-  printTransactionPdf,
+  shareScreenshotOnWhatsApp,
   shareTransactionPdf,
-  shareViaWhatsAppText,
 } from '../../utils/pdfTemplate';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BillSummary'>;
@@ -101,20 +100,21 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
     }
   };
 
-  const handlePdfAction = async (action: 'download' | 'share' | 'print' | 'whatsapp') => {
+  const handlePdfAction = async (action: 'download' | 'share' | 'whatsapp') => {
     if (!data) return;
     setBusy(true);
     setErrorMsg('');
     try {
       if (action === 'download') {
         await generateTransactionPdf(data);
-        setSnackMsg('PDF generated! Tap Share PDF to save/send it.');
+        setSnackMsg('Choose "Save as PDF" to download your bill PDF.');
       } else if (action === 'share') {
         await shareTransactionPdf(data);
-      } else if (action === 'print') {
-        await printTransactionPdf(data);
       } else {
-        await shareViaWhatsAppText(data);
+        const result = await shareScreenshotOnWhatsApp(data);
+        if (result === 'downloaded') {
+          setSnackMsg('Screenshot downloaded! Attach it in WhatsApp to send.');
+        }
       }
     } catch (err) {
       setErrorMsg(getApiErrorMessage(err));
@@ -332,7 +332,7 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
           />
         </View>
 
-        {/* Finalize / Lock */}
+        {/* Bottom Action Buttons */}
         <View style={styles.btnStack}>
           <Button
             mode="contained"
@@ -343,10 +343,25 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
             style={styles.fullBtn}
             contentStyle={{ paddingVertical: 5 }}
           >
-            {bill.status === 'finalized' ? 'Update Ledger Entry' : 'Save Transaction to Ledger'}
+            {bill.status === 'finalized'
+              ? 'Update Transaction in Ledger'
+              : 'Save Transaction to Transaction Ledger'}
           </Button>
 
-          <View style={[styles.rowBetween, { marginTop: 8 }]}>
+          <Button
+            mode="contained"
+            icon="whatsapp"
+            buttonColor="#16A34A"
+            textColor="#FFFFFF"
+            disabled={busy}
+            onPress={() => void handlePdfAction('whatsapp')}
+            style={[styles.fullBtn, { marginTop: 10 }]}
+            contentStyle={{ paddingVertical: 5 }}
+          >
+            Share Screenshot on WhatsApp
+          </Button>
+
+          <View style={[styles.rowBetween, { marginTop: 10 }]}>
             <Button
               mode="contained-tonal"
               icon="file-pdf-box"
@@ -357,34 +372,13 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
               Share PDF
             </Button>
             <Button
-              mode="contained-tonal"
-              icon="printer"
-              disabled={busy}
-              onPress={() => void handlePdfAction('print')}
-              style={{ width: '48.5%', borderRadius: 12 }}
-            >
-              Print PDF
-            </Button>
-          </View>
-
-          <View style={[styles.rowBetween, { marginTop: 8 }]}>
-            <Button
-              mode="outlined"
-              icon="whatsapp"
-              disabled={busy}
-              onPress={() => void handlePdfAction('whatsapp')}
-              style={{ width: '48.5%', borderRadius: 12 }}
-            >
-              WhatsApp Text
-            </Button>
-            <Button
               mode="outlined"
               icon="download"
               disabled={busy}
               onPress={() => void handlePdfAction('download')}
               style={{ width: '48.5%', borderRadius: 12 }}
             >
-              Generate PDF
+              Download PDF
             </Button>
           </View>
 
