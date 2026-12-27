@@ -472,7 +472,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
 
           {extras.length === 0 ? (
             <Text variant="bodySmall" style={{ color: palette.textSecondary, marginTop: 8 }}>
-              Optional: Diesel, Loading Charges, Transport, Labour, Other Charges.
+              No additional expenses added.
             </Text>
           ) : null}
 
@@ -493,7 +493,6 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
                   onChangeText={(v) =>
                     setExtras((prev) => prev.map((r, i) => (i === idx ? { ...r, name: v } : r)))
                   }
-                  placeholder="e.g. Diesel"
                   style={{ flex: 1, marginRight: 6 }}
                 />
                 <IconButton
@@ -599,7 +598,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
             Farmer Cutting (Optional Deduction)
           </Text>
           <Text variant="bodySmall" style={{ color: palette.textSecondary, marginBottom: 10 }}>
-            Deducted from total after expenses. Example: ₹5,15,000 − ₹3,000 = ₹5,12,000.
+            Deducted from total after expenses.
           </Text>
           <TextInput
             mode="outlined"
@@ -608,7 +607,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
             value={farmerCuttingAmount}
             onChangeText={(v) => setFarmerCuttingAmount(formatIndianNumberInput(v))}
             keyboardType="decimal-pad"
-            placeholder="e.g. 3,000"
+            placeholder="0"
           />
         </View>
 
@@ -714,7 +713,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
             value={amountReceivedInput}
             onChangeText={(v) => setAmountReceivedInput(formatIndianNumberInput(v))}
             keyboardType="decimal-pad"
-            placeholder="e.g. 43,00,000"
+            placeholder="0"
             style={{ marginBottom: 8 }}
           />
 
@@ -733,7 +732,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
           <TextInput
             mode="outlined"
             dense
-            label="Payment Note (e.g. SBI A/c)"
+            label="Payment Note"
             value={paymentNote}
             onChangeText={setPaymentNote}
             style={{ marginBottom: 10 }}
@@ -777,14 +776,14 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
             value={additionalInterestInput}
             onChangeText={(v) => setAdditionalInterestInput(formatIndianNumberInput(v))}
             keyboardType="decimal-pad"
-            placeholder="e.g. 35,000"
+            placeholder="0"
             style={{ marginBottom: 8 }}
           />
 
           <TextInput
             mode="outlined"
             dense
-            label="Interest Note (e.g. November month OD Interest)"
+            label="Interest Note"
             value={interestNote}
             onChangeText={setInterestNote}
             style={{ marginBottom: 12 }}

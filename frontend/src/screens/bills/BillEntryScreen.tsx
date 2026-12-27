@@ -365,7 +365,7 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
               label="Date (DD/MM/YYYY)"
               value={billDate}
               onChangeText={(v) => setBillDate(formatDateInputMask(v))}
-              placeholder="26/12/2026"
+              placeholder="DD/MM/YYYY"
               keyboardType="number-pad"
               style={[styles.input, styles.half]}
             />
@@ -432,7 +432,6 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
             value={vehicleNumber}
             onChangeText={setVehicleNumber}
             autoCapitalize="characters"
-            placeholder="e.g. KA30A7214"
             style={styles.input}
           />
 
@@ -534,7 +533,7 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
                       dense
                       underlineColor="transparent"
                       activeUnderlineColor={palette.primary}
-                      placeholder="e.g. 3-5 kgs"
+                      placeholder="Item"
                       value={row.particulars}
                       onChangeText={(v) => updateRow(row.localId, { particulars: v })}
                       style={[styles.cellInput, { backgroundColor: 'transparent' }]}
@@ -895,7 +894,6 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
               <TextInput
                 mode="outlined"
                 label="Customer / Fisher Name *"
-                placeholder="e.g. MK Fishers, Mani Fishers"
                 value={newCustomerName}
                 onChangeText={setNewCustomerName}
                 autoFocus

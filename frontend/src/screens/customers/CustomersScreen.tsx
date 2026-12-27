@@ -203,7 +203,7 @@ export const CustomersScreen: React.FC<Props> = ({ navigation }) => {
               {search.trim() ? 'No matching customer found' : 'No customers added yet'}
             </Text>
             <Text style={{ color: palette.textSecondary, marginTop: 4, textAlign: 'center' }}>
-              Tap the + button below to add MK Fishers, Mani Fishers, or any customer.
+              Tap + New Customer below to add a customer.
             </Text>
           </View>
         ) : null}
@@ -229,8 +229,7 @@ export const CustomersScreen: React.FC<Props> = ({ navigation }) => {
           <Dialog.Content>
             <TextInput
               mode="outlined"
-              label="Customer / Fisher Name *"
-              placeholder="e.g. MK Fishers"
+              label="Customer Name *"
               value={name}
               onChangeText={setName}
               style={styles.input}

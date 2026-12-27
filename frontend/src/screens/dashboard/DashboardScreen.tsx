@@ -85,17 +85,19 @@ const MenuCard: React.FC<MenuCardProps> = ({
           </View>
           <View style={styles.menuText}>
             <Text
-              variant="titleLarge"
+              variant="titleMedium"
               style={[styles.menuTitle, { color: primary ? '#FFFFFF' : palette.textPrimary }]}
             >
               {title}
             </Text>
             <Text
-              variant="bodyMedium"
+              variant="bodySmall"
+              numberOfLines={2}
               style={{
                 color: primary ? 'rgba(255,255,255,0.82)' : palette.textSecondary,
                 marginTop: 3,
-                lineHeight: 19.5,
+                fontSize: 13,
+                lineHeight: 18,
               }}
             >
               {subtitle}
@@ -281,44 +283,61 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
         ) : null}
 
         <FadeSlideIn delay={30} offsetY={10}>
-          <Text variant="labelLarge" style={[styles.eyebrow, { color: palette.gold }]}>
-            QUICK ACCESS
-          </Text>
-          <Text variant="headlineSmall" style={[styles.heading, { color: palette.textPrimary }]}>
-            What would you like to do?
-          </Text>
+          <View style={styles.welcomeRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.eyebrow, { color: palette.gold }]}>
+                {user?.name ? `WELCOME, ${user.name.toUpperCase()}` : 'ACCOUNTS DASHBOARD'}
+              </Text>
+              <Text variant="headlineSmall" style={[styles.heading, { color: palette.textPrimary }]}>
+                Dashboard
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.roleBadge,
+                {
+                  backgroundColor: palette.goldSoft,
+                  borderColor: 'rgba(197, 155, 59, 0.45)',
+                },
+              ]}
+            >
+              <Text style={{ fontSize: 10.5, fontWeight: '800', color: palette.primaryDark, letterSpacing: 0.8 }}>
+                {isAdmin ? 'ADMIN' : 'STAFF'}
+              </Text>
+            </View>
+          </View>
         </FadeSlideIn>
 
         <MenuCard
           title="Create New Tuple"
-          subtitle="Enter bill details, calculate weight & rate, add expenses and share PDF"
+          subtitle="New bill entry, weight calculation, expenses & PDF"
           icon="file-plus-outline"
           primary
-          delay={90}
+          delay={80}
           onPress={() => navigation.navigate('BillEntry', {})}
         />
 
         <MenuCard
           title="Bill History"
-          subtitle="Search, view, edit, print or share previous bills"
+          subtitle="View, edit, print or share previous bills"
           icon="history"
-          delay={150}
+          delay={130}
           onPress={() => navigation.navigate('BillHistory')}
         />
 
         <MenuCard
           title="Customer Accounts"
-          subtitle="Check each customer's balance, payments & history"
+          subtitle="Customer balances, payments & ledger history"
           icon="account-group-outline"
-          delay={210}
+          delay={180}
           onPress={() => navigation.navigate('Customers')}
         />
 
         <MenuCard
           title="Expenses"
-          subtitle="Track Ice, Packing Boys, Gumasta, Vehicle & extra costs"
+          subtitle="Track bill expenses & category breakdown"
           icon="cash-minus"
-          delay={270}
+          delay={230}
           onPress={() => navigation.navigate('ExpensesOverview')}
         />
       </ScrollView>
@@ -334,7 +353,6 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
               mode="outlined"
               dense
               label="Name *"
-              placeholder="e.g. Client Account"
               value={newName}
               onChangeText={setNewName}
               style={{ marginBottom: 8 }}
@@ -343,7 +361,6 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
               mode="outlined"
               dense
               label="Email ID"
-              placeholder="e.g. client@aparnaseafoods.com"
               value={newEmail}
               onChangeText={setNewEmail}
               autoCapitalize="none"
@@ -444,40 +461,53 @@ const styles = StyleSheet.create({
   headerAppName: { color: '#FFFFFF', fontSize: 25, fontWeight: '800', letterSpacing: -0.4 },
   headerSubtitle: { fontSize: 11.5, fontWeight: '700', letterSpacing: 1.4, marginTop: 1 },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
-  goldTrim: { height: 2.5, width: '100%', opacity: 0.9 },
+  goldTrim: { height: 2, width: '100%', opacity: 0.92 },
   body: { flex: 1 },
-  scrollContent: { padding: 20, paddingBottom: 38, maxWidth: 680, width: '100%', alignSelf: 'center' },
-  eyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.6, marginBottom: 4 },
-  heading: { fontWeight: '800', fontSize: 22, marginBottom: 18, letterSpacing: -0.3 },
+  scrollContent: { padding: 20, paddingTop: 22, paddingBottom: 38, maxWidth: 680, width: '100%', alignSelf: 'center' },
+  welcomeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 18,
+  },
+  eyebrow: { fontSize: 10.5, fontWeight: '800', letterSpacing: 1.5, marginBottom: 2 },
+  heading: { fontWeight: '800', fontSize: 23, letterSpacing: -0.3 },
+  roleBadge: {
+    borderWidth: 1,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
   menuCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 20,
-    padding: 18,
-    marginBottom: 14,
-    elevation: 3,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 1,
-    shadowRadius: 14,
+    borderRadius: 18,
+    paddingVertical: 17,
+    paddingHorizontal: 16,
+    marginBottom: 13,
+    elevation: 2,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.14,
+    shadowRadius: 10,
   },
   iconBox: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
+    width: 52,
+    height: 52,
+    borderRadius: 15,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 16,
+    marginRight: 15,
   },
   menuText: { flex: 1 },
-  menuTitle: { fontSize: 18.5, fontWeight: '800', letterSpacing: -0.2 },
+  menuTitle: { fontSize: 17.5, fontWeight: '800', letterSpacing: -0.2 },
   arrowCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 8,
+    marginLeft: 10,
   },
   syncBanner: {
     flexDirection: 'row',
@@ -488,12 +518,4 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginBottom: 16,
   },
-  guideCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    borderLeftWidth: 4,
-    padding: 18,
-    marginTop: 8,
-  },
-  guideStep: { marginBottom: 5, fontSize: 13.5, lineHeight: 20 },
 });

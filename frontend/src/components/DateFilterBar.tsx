@@ -111,7 +111,7 @@ export const DateFilterBar: React.FC<DateFilterBarProps> = ({
               label="From Date (DD/MM/YYYY)"
               value={fromDraft}
               onChangeText={(v) => setFromDraft(formatDateInputMask(v))}
-              placeholder="01/12/2026"
+              placeholder="DD/MM/YYYY"
               keyboardType="number-pad"
               style={styles.input}
             />
@@ -120,7 +120,7 @@ export const DateFilterBar: React.FC<DateFilterBarProps> = ({
               label="To Date (DD/MM/YYYY)"
               value={toDraft}
               onChangeText={(v) => setToDraft(formatDateInputMask(v))}
-              placeholder="26/12/2026"
+              placeholder="DD/MM/YYYY"
               keyboardType="number-pad"
               style={styles.input}
             />

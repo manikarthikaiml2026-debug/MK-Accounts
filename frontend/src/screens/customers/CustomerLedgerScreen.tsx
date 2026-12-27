@@ -288,7 +288,7 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route }) => {
               label="Date (DD/MM/YYYY)"
               value={payDate}
               onChangeText={(v) => setPayDate(formatDateInputMask(v))}
-              placeholder="26/12/2026"
+              placeholder="DD/MM/YYYY"
               keyboardType="number-pad"
               style={styles.input}
             />
@@ -308,7 +308,6 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route }) => {
               label="Reference / Note (Optional)"
               value={payRef}
               onChangeText={setPayRef}
-              placeholder="e.g. SBI A/c"
             />
           </Dialog.Content>
           <Dialog.Actions>
@@ -355,7 +354,7 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route }) => {
               label="Date (DD/MM/YYYY)"
               value={adjDate}
               onChangeText={(v) => setAdjDate(formatDateInputMask(v))}
-              placeholder="26/12/2026"
+              placeholder="DD/MM/YYYY"
               keyboardType="number-pad"
               style={styles.input}
             />
@@ -364,7 +363,6 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route }) => {
               label="Note *"
               value={adjDesc}
               onChangeText={setAdjDesc}
-              placeholder="e.g. Monthly interest"
               style={styles.input}
             />
             <TextInput
