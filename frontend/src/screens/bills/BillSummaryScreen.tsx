@@ -1,5 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import * as FileSystem from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import { captureRef } from 'react-native-view-shot';
 import {
   ActivityIndicator,
   Button,
@@ -14,6 +17,7 @@ import { getApiErrorMessage } from '../../api/client';
 import { AnimatedLoader } from '../../components/AnimatedLoader';
 import { BillStepper } from '../../components/BillStepper';
 import { ErrorBanner } from '../../components/ErrorBanner';
+import { TransactionShareCard } from '../../components/TransactionShareCard';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import type { RootStackParamList } from '../../navigation/types';
@@ -40,6 +44,7 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [snackMsg, setSnackMsg] = useState('');
+  const shareCardRef = useRef<View | null>(null);
 
   const load = useCallback(async () => {
     const cached = billSessionCache.get(billId);
@@ -134,9 +139,40 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
           setSnackMsg(`Bill #${data.bill.billNumber} PDF downloaded! Attach it in WhatsApp to send.`);
         }
       } else {
-        const result = await shareScreenshotOnWhatsApp(data);
-        if (result === 'downloaded') {
-          setSnackMsg('Screenshot downloaded! Attach it in WhatsApp to send.');
+        if (Platform.OS !== 'web') {
+          if (!shareCardRef.current) {
+            throw new Error('Card preview is still loading. Please try again.');
+          }
+          // Capture crisp 3x (1260px wide) PNG image of the visual statement card
+          const tmpUri = await captureRef(shareCardRef, {
+            format: 'png',
+            quality: 1,
+            result: 'tmpfile',
+            width: 1260,
+          });
+          const safeNum = data.bill.billNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
+          const destUri = `${FileSystem.cacheDirectory}AparnaSeaFoods_Card_${safeNum}.png`;
+          try {
+            await FileSystem.deleteAsync(destUri, { idempotent: true });
+            await FileSystem.copyAsync({ from: tmpUri, to: destUri });
+          } catch {
+            // Fall back to tmpUri if copy fails
+          }
+          const shareUri = (await FileSystem.getInfoAsync(destUri)).exists ? destUri : tmpUri;
+          const canShare = await Sharing.isAvailableAsync();
+          if (!canShare) {
+            throw new Error('Sharing is not available on this device.');
+          }
+          await Sharing.shareAsync(shareUri, {
+            mimeType: 'image/png',
+            dialogTitle: `Share Bill #${data.bill.billNumber} Card on WhatsApp`,
+            UTI: 'public.png',
+          });
+        } else {
+          const result = await shareScreenshotOnWhatsApp(data);
+          if (result === 'downloaded') {
+            setSnackMsg('Screenshot downloaded! Attach it in WhatsApp to send.');
+          }
         }
       }
     } catch (err) {
@@ -496,6 +532,13 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
       <Snackbar visible={!!snackMsg} onDismiss={() => setSnackMsg('')} duration={2800}>
         {snackMsg}
       </Snackbar>
+
+      {/* Off-screen visual statement card for high-res PNG capture on native Android/iOS */}
+      {Platform.OS !== 'web' ? (
+        <View style={styles.offscreenCardWrap} pointerEvents="none">
+          <TransactionShareCard ref={shareCardRef} data={data} />
+        </View>
+      ) : null}
     </View>
   );
 };
@@ -564,4 +607,10 @@ const styles = StyleSheet.create({
   },
   btnStack: { marginTop: 4 },
   fullBtn: { borderRadius: 12 },
+  offscreenCardWrap: {
+    position: 'absolute',
+    left: -10000,
+    top: 0,
+    opacity: 1,
+  },
 });

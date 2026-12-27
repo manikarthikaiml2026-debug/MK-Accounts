@@ -6,6 +6,10 @@ backend/dist/
 frontend/.expo/
 frontend/dist/
 frontend/web-build/
+frontend/android/
+frontend/ios/
+*.apk
+*.aab
 *.log
 .DS_Store
 Thumbs.db
