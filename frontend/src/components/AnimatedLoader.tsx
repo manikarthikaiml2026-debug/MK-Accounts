@@ -4,7 +4,7 @@ import { Text } from 'react-native-paper';
 import { useAppTheme } from '../context/ThemeContext';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-export const APP_LOGO = require('../../assets/logo.jpg');
+export const APP_LOGO = require('../../assets/logo-emblem.png');
 
 interface AnimatedLoaderProps {
   message?: string;

@@ -6,7 +6,7 @@ import type { ExpenseTreatment, FullTransactionPayload, ReportSummaryResponse } 
 import { formatDisplayDate, formatINR } from './format';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const APP_LOGO_ASSET = require('../../assets/logo.jpg');
+const APP_LOGO_ASSET = require('../../assets/logo-emblem.png');
 let cachedWebLogoImg: HTMLImageElement | null = null;
 
 function getLogoUri(): string {
