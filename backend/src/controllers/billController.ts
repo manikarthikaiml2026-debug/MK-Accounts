@@ -28,8 +28,13 @@ import {
   upsertBillLedgerEntry,
 } from '../services/ledgerService';
 
-function recomputeFinalAmount(productPaise: number, expensesPaise: number, treatment: ExpenseTreatment) {
-  return applyExpenseTreatment(productPaise, expensesPaise, treatment);
+function recomputeFinalAmount(
+  productPaise: number,
+  expensesPaise: number,
+  treatment: ExpenseTreatment,
+  farmerCuttingPaise = 0
+) {
+  return applyExpenseTreatment(productPaise, expensesPaise, treatment, farmerCuttingPaise);
 }
 
 /**
@@ -537,7 +542,8 @@ export async function saveCalculation(req: AuthRequest, res: Response, next: Nex
     bill.finalTransactionAmountPaise = recomputeFinalAmount(
       totalProductAmountPaise,
       bill.totalExpensesPaise,
-      bill.expenseTreatment
+      bill.expenseTreatment,
+      bill.farmerCuttingPaise || 0
     );
     if (bill.status === 'draft' || bill.status === 'page1_saved') {
       bill.status = 'calculated';
@@ -595,7 +601,7 @@ export async function saveExpenses(req: AuthRequest, res: Response, next: NextFu
       throw new AppError('This bill is locked. An admin must unlock it before editing.', 423, 'BILL_LOCKED');
     }
 
-    const { expenses, expenseTreatment, reason } = req.body as {
+    const { expenses, expenseTreatment, farmerCuttingPaise, reason } = req.body as {
       expenses: Array<{
         category: IExpense['category'];
         name: string;
@@ -606,6 +612,7 @@ export async function saveExpenses(req: AuthRequest, res: Response, next: NextFu
         isFixed?: boolean;
       }>;
       expenseTreatment: ExpenseTreatment;
+      farmerCuttingPaise?: number;
       reason?: string;
     };
 
@@ -652,12 +659,18 @@ export async function saveExpenses(req: AuthRequest, res: Response, next: NextFu
     if (existingCalc) {
       bill.productAmountPaise = existingCalc.totalProductAmountPaise;
     }
+    const resolvedCuttingPaise =
+      farmerCuttingPaise !== undefined
+        ? Math.max(0, Math.round(Number(farmerCuttingPaise) || 0))
+        : bill.farmerCuttingPaise || 0;
     bill.totalExpensesPaise = totalExpensesPaise;
     bill.expenseTreatment = expenseTreatment;
+    bill.farmerCuttingPaise = resolvedCuttingPaise;
     bill.finalTransactionAmountPaise = recomputeFinalAmount(
       bill.productAmountPaise,
       totalExpensesPaise,
-      expenseTreatment
+      expenseTreatment,
+      resolvedCuttingPaise
     );
     bill.updatedBy = req.user ? new Types.ObjectId(req.user.id) : undefined;
 
@@ -695,6 +708,7 @@ export async function saveExpenses(req: AuthRequest, res: Response, next: NextFu
       afterSnapshot: {
         totalExpensesPaise,
         expenseTreatment,
+        farmerCuttingPaise: resolvedCuttingPaise,
         finalTransactionAmountPaise: bill.finalTransactionAmountPaise,
       },
       ipAddress: req.ip,
@@ -736,7 +750,8 @@ export async function finalizeBill(req: AuthRequest, res: Response, next: NextFu
       bill.finalTransactionAmountPaise = recomputeFinalAmount(
         bill.productAmountPaise,
         bill.totalExpensesPaise,
-        bill.expenseTreatment
+        bill.expenseTreatment,
+        bill.farmerCuttingPaise || 0
       );
       bill.status = 'finalized';
       bill.finalizedAt = bill.finalizedAt || new Date();

@@ -124,6 +124,7 @@ export const billsApi = {
     id: string,
     payload: {
       expenseTreatment: ExpenseTreatment;
+      farmerCuttingPaise?: number;
       reason?: string;
       expenses: Array<{
         category: ExpenseCategory;

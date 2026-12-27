@@ -69,6 +69,7 @@ const calculationSchema = z.object({
 const expensesSchema = z.object({
   body: z.object({
     expenseTreatment: z.enum(['add', 'deduct', 'separate']),
+    farmerCuttingPaise: z.number().int().min(0).optional(),
     reason: z.string().trim().max(250).optional(),
     expenses: z.array(
       z.object({

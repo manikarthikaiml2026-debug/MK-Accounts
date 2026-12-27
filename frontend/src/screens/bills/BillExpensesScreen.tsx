@@ -88,6 +88,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
 
   const [gumastaAmount, setGumastaAmount] = useState('');
   const [vehicleAmount, setVehicleAmount] = useState('');
+  const [farmerCuttingAmount, setFarmerCuttingAmount] = useState('');
 
   // Unlimited Additional Expenses
   const [extras, setExtras] = useState<ExtraExpenseRow[]>([]);
@@ -104,6 +105,9 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
       setAlreadyPaidOnBillPaise(full.accountSummary.paymentsReceivedPaise);
       setExistingInterestPaise(full.accountSummary.interestAndAdjustmentsPaise);
       setExpenseTreatment(full.bill.expenseTreatment || settings?.defaultExpenseTreatment || 'add');
+      setFarmerCuttingAmount(
+        full.bill.farmerCuttingPaise ? paiseToRupeesString(full.bill.farmerCuttingPaise) : ''
+      );
 
       const exps = full.expenses;
       const ice = exps.find((e) => e.category === 'ice');
@@ -186,10 +190,17 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
   const vehiclePaise = rupeesToPaise(vehicleAmount);
   const extrasPaise = extras.reduce((s, e) => s + rupeesToPaise(e.amount), 0);
   const totalExpensesPaise = icePaise + boysPaise + gumastaPaise + vehiclePaise + extrasPaise;
-  const finalTransactionPaise = applyExpenseTreatment(
+  const farmerCuttingPaise = Math.max(0, rupeesToPaise(farmerCuttingAmount));
+  const subtotalBeforeCuttingPaise = applyExpenseTreatment(
     productAmountPaise,
     totalExpensesPaise,
     expenseTreatment
+  );
+  const finalTransactionPaise = applyExpenseTreatment(
+    productAmountPaise,
+    totalExpensesPaise,
+    expenseTreatment,
+    farmerCuttingPaise
   );
   const totalBalancePaise = finalTransactionPaise + previousBalancePaise;
   const newAmountReceivedPaise = rupeesToPaise(amountReceivedInput);
@@ -250,6 +261,7 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
 
       await billsApi.saveExpenses(billId, {
         expenseTreatment,
+        farmerCuttingPaise,
         expenses: expenseList,
       });
 
@@ -581,6 +593,25 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
           />
         </View>
 
+        {/* Farmer Cutting (Optional Deduction after Product + Expenses) */}
+        <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.cardBorder }]}>
+          <Text variant="titleSmall" style={[styles.sectionTitle, { color: palette.primary }]}>
+            Farmer Cutting (Optional Deduction)
+          </Text>
+          <Text variant="bodySmall" style={{ color: palette.textSecondary, marginBottom: 10 }}>
+            Deducted from total after expenses. Example: ₹5,15,000 − ₹3,000 = ₹5,12,000.
+          </Text>
+          <TextInput
+            mode="outlined"
+            dense
+            label="Farmer Cutting (₹)"
+            value={farmerCuttingAmount}
+            onChangeText={(v) => setFarmerCuttingAmount(formatIndianNumberInput(v))}
+            keyboardType="decimal-pad"
+            placeholder="e.g. 3,000"
+          />
+        </View>
+
         {/* Summary Card */}
         <View style={[styles.summaryCard, { backgroundColor: palette.primary, borderColor: palette.gold, borderWidth: 1.2 }]}>
           <View style={styles.summaryRow}>
@@ -603,6 +634,20 @@ export const BillExpensesScreen: React.FC<Props> = ({ route, navigation }) => {
                 : formatINR(totalExpensesPaise)}
             </Text>
           </View>
+          {farmerCuttingPaise > 0 ? (
+            <>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLbl}>Subtotal (Before Cutting)</Text>
+                <Text style={styles.summaryVal}>{formatINR(subtotalBeforeCuttingPaise)}</Text>
+              </View>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLbl}>Less: Farmer Cutting</Text>
+                <Text style={[styles.summaryVal, { color: '#FCD34D' }]}>
+                  −{formatINR(farmerCuttingPaise)}
+                </Text>
+              </View>
+            </>
+          ) : null}
           <View style={[styles.summaryRow, styles.summaryGrand]}>
             <Text style={styles.grandLbl}>Today's Total Amount</Text>
             <Text style={[styles.grandVal, { color: palette.goldLight }]}>

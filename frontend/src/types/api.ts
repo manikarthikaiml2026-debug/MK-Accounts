@@ -160,6 +160,7 @@ export interface BillRecord {
   productAmountPaise: number;
   totalExpensesPaise: number;
   expenseTreatment: ExpenseTreatment;
+  farmerCuttingPaise?: number;
   finalTransactionAmountPaise: number;
   paidAmountPaise: number;
   paymentStatus: PaymentStatus;

@@ -113,22 +113,31 @@ export function calculateBillRow(input: CalculateRowInput): CalculateRowResult {
 }
 
 /**
- * Computes final transaction amount from product amount, expenses, and selected treatment.
+ * Computes final transaction amount from product amount, expenses, selected treatment,
+ * and optional Farmer Cutting (always deducted after product + expenses).
+ * Example: ₹5,00,000 + ₹15,000 (expenses) − ₹3,000 (farmer cutting) = ₹5,12,000.
  */
 export function applyExpenseTreatment(
   productAmountPaise: number,
   totalExpensesPaise: number,
-  treatment: ExpenseTreatment
+  treatment: ExpenseTreatment,
+  farmerCuttingPaise = 0
 ): number {
+  let subtotal: number;
   switch (treatment) {
     case 'add':
-      return productAmountPaise + totalExpensesPaise;
+      subtotal = productAmountPaise + totalExpensesPaise;
+      break;
     case 'deduct':
-      return productAmountPaise - totalExpensesPaise;
+      subtotal = productAmountPaise - totalExpensesPaise;
+      break;
     case 'separate':
     default:
-      return productAmountPaise;
+      subtotal = productAmountPaise;
+      break;
   }
+  const cutting = Math.max(0, Math.round(Number(farmerCuttingPaise) || 0));
+  return subtotal - cutting;
 }
 
 /**

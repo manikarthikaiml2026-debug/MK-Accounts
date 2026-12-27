@@ -219,13 +219,15 @@ async function runFullFlowTest() {
     }, token);
     await req(baseUrl, 'PUT', `/bills/${b2Id}/expenses`, {
       expenseTreatment: 'add',
+      farmerCuttingPaise: toPaise(500),
       expenses: [{ category: 'ice', name: 'Ice', amountPaise: toPaise(1000), isFixed: true }],
     }, token);
     const b2Fin = await req(baseUrl, 'POST', `/bills/${b2Id}/finalize`, {}, token);
+    assert.equal(b2Fin.json.data.bill.farmerCuttingPaise, toPaise(500));
     assert.equal(b2Fin.json.data.accountSummary.openingBalancePaise, expectedMkClosing1);
     assert.equal(b2Fin.json.data.accountSummary.paymentsReceivedPaise, 0); // Bill #1's payment MUST NOT bleed into Bill #2!
     assert.equal(b2Fin.json.data.accountSummary.interestAndAdjustmentsPaise, 0); // Bill #1's interest MUST NOT bleed into Bill #2!
-    const expectedMkClosing2 = expectedMkClosing1 + toPaise(47500) + toPaise(1000);
+    const expectedMkClosing2 = expectedMkClosing1 + toPaise(47500) + toPaise(1000) - toPaise(500);
     assert.equal(b2Fin.json.data.accountSummary.closingBalancePaise, expectedMkClosing2);
 
     // 5b. Unlinked same-day Customer Ledger payment MUST appear ONLY ONCE (on last bill of day, NOT double-counted on Bill #1!)

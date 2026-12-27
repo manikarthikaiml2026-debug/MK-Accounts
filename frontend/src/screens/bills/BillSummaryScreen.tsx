@@ -346,6 +346,21 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
             }
             color={bill.expenseTreatment === 'deduct' ? palette.warning : palette.textPrimary}
           />
+          {(bill.farmerCuttingPaise || 0) > 0 ? (
+            <>
+              <KV
+                label="Subtotal (Before Cutting)"
+                value={formatINR(
+                  bill.finalTransactionAmountPaise + (bill.farmerCuttingPaise || 0)
+                )}
+              />
+              <KV
+                label="Less: Farmer Cutting"
+                value={`−${formatINR(bill.farmerCuttingPaise || 0)}`}
+                color={palette.warning}
+              />
+            </>
+          ) : null}
           <KV
             label="Today's Total Amount"
             value={formatINR(accountSummary.billAmountPaise || bill.finalTransactionAmountPaise)}

@@ -63,11 +63,17 @@ export function previewCalcRow(params: {
 export function applyExpenseTreatment(
   productPaise: number,
   expensesPaise: number,
-  treatment: ExpenseTreatment
+  treatment: ExpenseTreatment,
+  farmerCuttingPaise = 0
 ): number {
-  if (treatment === 'add') return productPaise + expensesPaise;
-  if (treatment === 'deduct') return productPaise - expensesPaise;
-  return productPaise;
+  const subtotal =
+    treatment === 'add'
+      ? productPaise + expensesPaise
+      : treatment === 'deduct'
+      ? productPaise - expensesPaise
+      : productPaise;
+  const cutting = Math.max(0, Math.round(Number(farmerCuttingPaise) || 0));
+  return subtotal - cutting;
 }
 
 export function rupeesToPaise(val: string | number): number {

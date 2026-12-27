@@ -113,6 +113,24 @@ function runTests() {
   assert.equal(adjusted.netWeight, 274.7);
   console.log('✅ Test 5 (Manual net weight override verified)');
 
+  // Test 6: Farmer Cutting (₹5,00,000 + ₹15,000 expenses - ₹3,000 farmer cutting = ₹5,12,000)
+  const fcProduct = toPaise(500000);
+  const fcExpenses = toPaise(15000);
+  const fcCutting = toPaise(3000);
+  const fcTotal = applyExpenseTreatment(fcProduct, fcExpenses, 'add', fcCutting);
+  assert.equal(fcTotal, toPaise(512000));
+  assert.equal(applyExpenseTreatment(fcProduct, fcExpenses, 'add', 0), toPaise(515000));
+  console.log(
+    '✅ Test 6 (Farmer Cutting):',
+    formatINRFromPaise(fcProduct),
+    '+',
+    formatINRFromPaise(fcExpenses),
+    '−',
+    formatINRFromPaise(fcCutting),
+    '=',
+    formatINRFromPaise(fcTotal)
+  );
+
   console.log('\n🎉 All accounting, deduction & ledger tests passed!');
 }
 

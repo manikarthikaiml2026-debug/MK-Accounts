@@ -21,6 +21,7 @@ export interface IBill extends Document {
   productAmountPaise: number;
   totalExpensesPaise: number;
   expenseTreatment: ExpenseTreatment;
+  farmerCuttingPaise: number;
   finalTransactionAmountPaise: number;
   paidAmountPaise: number;
   paymentStatus: PaymentStatus;
@@ -60,6 +61,7 @@ const billSchema = new Schema<IBill>(
       enum: ['add', 'deduct', 'separate'],
       default: 'add',
     },
+    farmerCuttingPaise: { type: Number, default: 0, min: 0, validate: Number.isInteger },
     finalTransactionAmountPaise: { type: Number, default: 0, validate: Number.isInteger },
     paidAmountPaise: { type: Number, default: 0, min: 0, validate: Number.isInteger },
     paymentStatus: {
