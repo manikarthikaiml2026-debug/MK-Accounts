@@ -143,12 +143,12 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
           if (!shareCardRef.current) {
             throw new Error('Card preview is still loading. Please try again.');
           }
-          // Capture crisp 3x (1260px wide) PNG image of the visual statement card
+          // Capture crisp compact PNG card (fits cleanly on one phone screen in WhatsApp)
           const tmpUri = await captureRef(shareCardRef, {
             format: 'png',
             quality: 1,
             result: 'tmpfile',
-            width: 1260,
+            width: 1080,
           });
           const safeNum = data.bill.billNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
           const destUri = `${FileSystem.cacheDirectory}AparnaSeaFoods_Card_${safeNum}.png`;

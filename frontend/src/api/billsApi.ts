@@ -37,7 +37,17 @@ export const billsApi = {
     page?: number;
     limit?: number;
   }): Promise<BillListResponse> {
-    const res = await apiClient.get<ApiResponse<BillListResponse>>('/bills', { params });
+    const cleanParams: Record<string, string | number> = {};
+    if (params) {
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== '') {
+          cleanParams[k] = v;
+        }
+      });
+    }
+    const res = await apiClient.get<ApiResponse<BillListResponse>>('/bills', {
+      params: cleanParams,
+    });
     return res.data.data;
   },
 

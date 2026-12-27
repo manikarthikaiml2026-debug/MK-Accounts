@@ -17,8 +17,26 @@ export const apiClient = axios.create({
   },
 });
 
+function isStaleOrLocalUrl(url: string): boolean {
+  const lower = url.toLowerCase();
+  return (
+    lower.includes('localhost') ||
+    lower.includes('127.0.0.1') ||
+    lower.includes('10.0.2.2') ||
+    lower.includes('192.168.') ||
+    lower.includes('trycloudflare.com') ||
+    lower.includes('lhr.life') ||
+    lower.includes('loca.lt')
+  );
+}
+
 export async function initializeApiBaseUrl(): Promise<string> {
   const saved = await apiUrlStorage.get();
+  if (saved && isStaleOrLocalUrl(saved)) {
+    await apiUrlStorage.clear();
+    apiClient.defaults.baseURL = APP_CONFIG.apiUrl;
+    return APP_CONFIG.apiUrl;
+  }
   const baseUrl = (saved || APP_CONFIG.apiUrl).replace(/\/+$/, '');
   apiClient.defaults.baseURL = baseUrl;
   return baseUrl;
@@ -41,7 +59,22 @@ apiClient.interceptors.request.use(async (config) => {
 
 apiClient.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<ApiResponse<unknown>>) => {
+  async (error: AxiosError<ApiResponse<unknown>>) => {
+    const config = error.config as (typeof error.config & { __retried?: boolean }) | undefined;
+    const isGet = (config?.method || 'get').toLowerCase() === 'get';
+    const isTransient =
+      !error.response ||
+      error.code === 'ECONNABORTED' ||
+      error.response.status === 502 ||
+      error.response.status === 503 ||
+      error.response.status === 504;
+
+    if (config && isGet && isTransient && !config.__retried) {
+      config.__retried = true;
+      await new Promise((r) => setTimeout(r, 800));
+      return apiClient.request(config);
+    }
+
     if (error.response?.status === 401 && unauthorizedHandler) {
       unauthorizedHandler();
     }
@@ -55,10 +88,10 @@ export function getApiErrorMessage(err: unknown): string {
       return err.response.data.error.message;
     }
     if (err.code === 'ECONNABORTED') {
-      return 'Request timed out. Please check your server connection.';
+      return 'Connection timed out. Please check your internet and tap Retry.';
     }
     if (!err.response) {
-      return 'Cannot reach the server. Check the API URL in Settings and verify the backend is running.';
+      return 'Unable to reach server. Please check your internet connection and tap Retry.';
     }
   }
   if (err instanceof Error) return err.message;

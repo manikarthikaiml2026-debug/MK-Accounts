@@ -35,5 +35,5 @@ export const APP_CONFIG = {
   businessAddress: '',
   gstin: (Constants.expoConfig?.extra?.gstin as string | undefined) || '37AQFPM9201L1ZK',
   apiUrl: (process.env.EXPO_PUBLIC_API_URL || resolveDefaultApiUrl()).replace(/\/+$/, ''),
-  requestTimeoutMs: 15000,
+  requestTimeoutMs: 25000,
 };
