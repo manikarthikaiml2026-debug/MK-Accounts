@@ -1442,8 +1442,7 @@ export async function shareScreenshotOnWhatsApp(
     return 'downloaded';
   }
 
-  await shareTransactionPdf(data);
-  return 'pdf_shared';
+  throw new Error('Use native card screenshot capture to share the visual card on WhatsApp.');
 }
 
 export function buildShortTextSummary(data: FullTransactionPayload): string {
