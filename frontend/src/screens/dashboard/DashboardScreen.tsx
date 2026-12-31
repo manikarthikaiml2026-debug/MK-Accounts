@@ -327,7 +327,7 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
 
         <MenuCard
           title="Customer Accounts"
-          subtitle="Customer balances, payments & ledger history"
+          subtitle="Outstanding balances, payments & transaction history"
           icon="account-group-outline"
           delay={180}
           onPress={() => navigation.navigate('Customers')}

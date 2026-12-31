@@ -131,7 +131,9 @@ export const RootNavigator: React.FC = () => {
               name="CustomerLedger"
               component={CustomerLedgerScreen}
               options={({ route }) => ({
-                title: route.params.customerName || 'Customer Balance',
+                title: route.params.customerName
+                  ? `${route.params.customerName} — History`
+                  : 'Transaction History',
               })}
             />
             <Stack.Screen
