@@ -94,6 +94,8 @@ export const LoginScreen: React.FC = () => {
       style={[styles.container, { backgroundColor: palette.primaryDark }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <View style={[styles.bgOrbTop, { backgroundColor: palette.accent }]} />
+      <View style={[styles.bgOrbBottom, { backgroundColor: palette.gold }]} />
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.innerWrap}>
           <FadeSlideIn delay={0} offsetY={-12}>
@@ -272,7 +274,25 @@ export const LoginScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, position: 'relative', overflow: 'hidden' },
+  bgOrbTop: {
+    position: 'absolute',
+    width: 260,
+    height: 260,
+    borderRadius: 130,
+    top: -90,
+    right: -80,
+    opacity: 0.14,
+  },
+  bgOrbBottom: {
+    position: 'absolute',
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    bottom: -80,
+    left: -70,
+    opacity: 0.08,
+  },
   scroll: { flexGrow: 1, justifyContent: 'center', padding: 22 },
   innerWrap: { width: '100%', maxWidth: 440, alignSelf: 'center' },
   brandHeader: { alignItems: 'center', marginBottom: 26 },
