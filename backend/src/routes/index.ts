@@ -6,6 +6,7 @@ import customerRoutes from './customerRoutes';
 import paymentRoutes from './paymentRoutes';
 import billRoutes from './billRoutes';
 import reportRoutes from './reportRoutes';
+import auditRoutes from './auditRoutes';
 import { getDBStatus } from '../config/db';
 import { env } from '../config/env';
 
@@ -31,5 +32,6 @@ router.use('/customers', customerRoutes);
 router.use('/payments', paymentRoutes);
 router.use('/bills', billRoutes);
 router.use('/reports', reportRoutes);
+router.use('/audit-logs', auditRoutes);
 
 export default router;

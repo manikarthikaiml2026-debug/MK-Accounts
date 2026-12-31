@@ -288,7 +288,14 @@ export async function createBill(req: AuthRequest, res: Response, next: NextFunc
       entityId: createdBill._id.toString(),
       action: 'create',
       actor: req.user,
-      afterSnapshot: { billNumber: resolvedBillNumber, totalBoxes, totalGrossWeight, items: normalizedItems },
+      reason: `Created Bill #${resolvedBillNumber} for ${customer.name}`,
+      afterSnapshot: {
+        billNumber: resolvedBillNumber,
+        customerName: customer.name,
+        totalBoxes,
+        totalGrossWeight,
+        items: normalizedItems,
+      },
       ipAddress: req.ip,
     });
 
@@ -570,14 +577,16 @@ export async function saveCalculation(req: AuthRequest, res: Response, next: Nex
       entityId: bill._id.toString(),
       action: previousCalc ? 'update' : 'create',
       actor: req.user,
-      reason: reason || 'Saved weight and amount calculation',
+      reason: reason || `Bill #${bill.billNumber}: Saved weight and amount calculation`,
       beforeSnapshot: previousCalc
         ? {
+            billNumber: bill.billNumber,
             totalNetWeight: previousCalc.totalNetWeight,
             totalProductAmountPaise: previousCalc.totalProductAmountPaise,
           }
         : null,
       afterSnapshot: {
+        billNumber: bill.billNumber,
         totalNetWeight,
         totalProductAmountPaise,
         finalTransactionAmountPaise: bill.finalTransactionAmountPaise,
@@ -703,11 +712,13 @@ export async function saveExpenses(req: AuthRequest, res: Response, next: NextFu
       entityId: bill._id.toString(),
       action: previousExpenses.length > 0 ? 'update' : 'create',
       actor: req.user,
-      reason: reason || 'Updated bill expenses',
+      reason: reason || `Bill #${bill.billNumber}: Updated bill expenses`,
       beforeSnapshot: {
+        billNumber: bill.billNumber,
         totalExpensesPaise: previousExpenses.reduce((s, e) => s + e.amountPaise, 0),
       },
       afterSnapshot: {
+        billNumber: bill.billNumber,
         totalExpensesPaise,
         expenseTreatment,
         farmerCuttingPaise: resolvedCuttingPaise,

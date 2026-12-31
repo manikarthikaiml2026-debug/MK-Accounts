@@ -22,6 +22,7 @@ import { BillHistoryScreen } from '../screens/bills/BillHistoryScreen';
 import { CustomersScreen } from '../screens/customers/CustomersScreen';
 import { CustomerLedgerScreen } from '../screens/customers/CustomerLedgerScreen';
 import { ExpensesOverviewScreen } from '../screens/expenses/ExpensesOverviewScreen';
+import { LogHistoryScreen } from '../screens/audit/LogHistoryScreen';
 import type { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -41,6 +42,7 @@ const linking: LinkingOptions<RootStackParamList> = {
       Customers: 'customers',
       CustomerLedger: 'customers/:customerId',
       ExpensesOverview: 'expenses',
+      LogHistory: 'logs',
     },
   },
 };
@@ -140,6 +142,11 @@ export const RootNavigator: React.FC = () => {
               name="ExpensesOverview"
               component={ExpensesOverviewScreen}
               options={{ title: 'Expenses' }}
+            />
+            <Stack.Screen
+              name="LogHistory"
+              component={LogHistoryScreen}
+              options={{ title: 'Log History' }}
             />
           </>
         )}

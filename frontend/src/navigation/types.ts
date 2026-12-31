@@ -9,4 +9,5 @@ export type RootStackParamList = {
   Customers: undefined;
   CustomerLedger: { customerId: string; customerName?: string };
   ExpensesOverview: undefined;
+  LogHistory: undefined;
 };

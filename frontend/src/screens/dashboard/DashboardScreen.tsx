@@ -311,10 +311,10 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
         <View style={styles.greetingBar}>
           <View style={{ flex: 1 }}>
             <Text style={styles.welcomeLabel}>
-              {user?.name ? `Welcome back, ${user.name}` : 'Wholesale Accounts Suite'}
+              {user?.name ? `Welcome back, ${user.name}` : `Welcome back, ${businessName}`}
             </Text>
             <Text style={styles.welcomeSub}>
-              Clean billing, calculations & account ledger
+              Aparna Sea Foods — Precision Billing, Smart Calculations & Trusted Ledger
             </Text>
           </View>
           <View style={[styles.rolePill, { borderColor: 'rgba(235, 208, 133, 0.45)' }]}>
@@ -417,16 +417,30 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
           />
         </View>
 
-        {/* Full-Width Bento Card: Expenses */}
-        <BentoCard
-          title="Expenses"
-          subtitle="Track Ice, Packing Boys, Gumasta, Vehicle & extra costs"
-          icon="cash-minus"
-          accentColor={palette.warning}
-          accentSoft={palette.warningSoft}
-          delay={240}
-          onPress={() => navigation.navigate('ExpensesOverview')}
-        />
+        {/* 2-Column Bento Row: Expenses + Log History */}
+        <View style={styles.bentoRow}>
+          <BentoCard
+            compact
+            title="Expenses"
+            subtitle="Ice, packing, gumasta & vehicle"
+            icon="cash-minus"
+            accentColor={palette.warning}
+            accentSoft={palette.warningSoft}
+            delay={240}
+            onPress={() => navigation.navigate('ExpensesOverview')}
+          />
+          <View style={{ width: 12 }} />
+          <BentoCard
+            compact
+            title="Log History"
+            subtitle="Track who made every change"
+            icon="clipboard-text-clock-outline"
+            accentColor={palette.primary}
+            accentSoft={palette.surfaceVariant}
+            delay={290}
+            onPress={() => navigation.navigate('LogHistory')}
+          />
+        </View>
 
         {/* Subtle Live Status Footer */}
         <FadeSlideIn delay={310} offsetY={10}>
@@ -451,15 +465,15 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
 
       <Portal>
         <Dialog visible={addUserVisible} onDismiss={() => setAddUserVisible(false)}>
-          <Dialog.Title>Add Client / Staff Login</Dialog.Title>
+          <Dialog.Title>Add Staff / Client Login</Dialog.Title>
           <Dialog.Content>
             <Text variant="bodySmall" style={{ color: palette.textSecondary, marginBottom: 10 }}>
-              Create an email & password to share with your client or staff.
+              Add username, mobile number & password. All bills and edits made by this user will be recorded in Log History.
             </Text>
             <TextInput
               mode="outlined"
               dense
-              label="Name *"
+              label="Username / Full Name *"
               value={newName}
               onChangeText={setNewName}
               style={{ marginBottom: 8 }}
@@ -467,17 +481,7 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
             <TextInput
               mode="outlined"
               dense
-              label="Email ID"
-              value={newEmail}
-              onChangeText={setNewEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              style={{ marginBottom: 8 }}
-            />
-            <TextInput
-              mode="outlined"
-              dense
-              label="Mobile (Optional)"
+              label="Mobile Number *"
               value={newPhone}
               onChangeText={setNewPhone}
               keyboardType="phone-pad"
@@ -490,6 +494,16 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
               value={newPassword}
               onChangeText={setNewPassword}
               autoCapitalize="none"
+              style={{ marginBottom: 8 }}
+            />
+            <TextInput
+              mode="outlined"
+              dense
+              label="Email ID (Optional)"
+              value={newEmail}
+              onChangeText={setNewEmail}
+              autoCapitalize="none"
+              keyboardType="email-address"
               style={{ marginBottom: 10 }}
             />
             <SegmentedButtons
