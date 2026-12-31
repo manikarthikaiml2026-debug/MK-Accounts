@@ -174,23 +174,23 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
   const sheenTranslate = sheenAnim.interpolate({ inputRange: [0, 1], outputRange: [-180, 520] });
   const ctaPulse = waveAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.018] });
   const ctaIconScale = waveAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] });
-  const fishX = jumpAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-54, 0, 54] });
-  const fishY = jumpAnim.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [26, -18, -32, -16, 26] });
+  const fishX = jumpAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-36, 0, 36] });
+  const fishY = jumpAnim.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [10, -8, -14, -7, 10] });
   const fishRotate = jumpAnim.interpolate({
     inputRange: [0, 0.25, 0.5, 0.75, 1],
-    outputRange: ['-32deg', '-18deg', '0deg', '20deg', '34deg'],
+    outputRange: ['-28deg', '-14deg', '0deg', '16deg', '28deg'],
   });
   const fishOpacity = jumpAnim.interpolate({
-    inputRange: [0, 0.12, 0.5, 0.88, 1],
+    inputRange: [0, 0.15, 0.5, 0.85, 1],
     outputRange: [0, 1, 1, 1, 0],
   });
-  const prawnX = jumpAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [44, 0, -44] });
-  const prawnY = jumpAnim.interpolate({ inputRange: [0, 0.3, 0.55, 0.8, 1], outputRange: [24, -10, -22, -8, 24] });
+  const prawnX = jumpAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [56, 20, -16] });
+  const prawnY = jumpAnim.interpolate({ inputRange: [0, 0.3, 0.55, 0.8, 1], outputRange: [10, -5, -10, -4, 10] });
   const prawnOpacity = jumpAnim.interpolate({
     inputRange: [0, 0.18, 0.55, 0.86, 1],
-    outputRange: [0, 0.95, 1, 0.95, 0],
+    outputRange: [0, 0.9, 1, 0.9, 0],
   });
-  const waveShift = waveAnim.interpolate({ inputRange: [0, 1], outputRange: [-14, 14] });
+  const waveShift = waveAnim.interpolate({ inputRange: [0, 1], outputRange: [-18, 18] });
 
   useFocusEffect(
     useCallback(() => {
@@ -376,8 +376,8 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
             </Animated.View>
           </FadeSlideIn>
 
-          {/* Single Clean White Card (Stretches to Fill Screen) */}
-          <FadeSlideIn delay={90} offsetY={12} scaleFrom={0.99} style={{ flex: 2.2, minHeight: 250 }}>
+          {/* Single Clean White Card (Stretched Down to Bottom Water Line) */}
+          <FadeSlideIn delay={90} offsetY={12} scaleFrom={0.99} style={{ flex: 2.9, minHeight: 280 }}>
             <View
               style={[
                 styles.menuCard,
@@ -442,70 +442,45 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
           </FadeSlideIn>
 
           {/* Full-Screen Marine Wave & Jumping Fish Stage */}
-          <FadeSlideIn delay={260} offsetY={12} scaleFrom={0.99} style={{ flex: 0.95, minHeight: 104 }}>
-          <View
-            style={[
-              styles.oceanStage,
-              {
-                backgroundColor: palette.primary,
-                borderColor: palette.cardBorder,
-              },
-            ]}
-          >
-            <View style={styles.oceanHeaderRow}>
-              <Text style={[styles.oceanBrand, { color: palette.goldLight }]}>
-                {businessName}
-              </Text>
-              <Text style={styles.oceanSub}>GSTIN 37AQFPM9201L1ZK</Text>
-            </View>
-
-            <View style={styles.jumpArena}>
-              {/* Leaping Fish */}
-              <Animated.View
-                style={{
-                  position: 'absolute',
-                  opacity: fishOpacity,
-                  transform: [
-                    { translateX: fishX },
-                    { translateY: fishY },
-                    { rotate: fishRotate },
-                  ],
-                }}
-              >
-                <MaterialCommunityIcons name="fish" size={34} color={palette.goldLight} />
-              </Animated.View>
-
-              {/* Jumping Prawn / Shrimp */}
-              <Animated.View
-                style={{
-                  position: 'absolute',
-                  opacity: prawnOpacity,
-                  transform: [
-                    { translateX: prawnX },
-                    { translateY: prawnY },
-                    { scaleX: -1 },
-                  ],
-                }}
-              >
-                <MaterialCommunityIcons name="fish" size={25} color="#7DD3FC" />
-              </Animated.View>
-            </View>
-
-            {/* Animated Ocean Waves */}
+          {/* Slim Flowing Blue Water Line with Tiny Jumping Fish */}
+          <View style={styles.waterLineStrip}>
             <Animated.View
-              style={[
-                styles.waveBack,
-                { backgroundColor: palette.accent, transform: [{ translateX: waveShift }] },
-              ]}
-            />
+              style={{
+                position: 'absolute',
+                bottom: 5,
+                opacity: fishOpacity,
+                transform: [
+                  { translateX: fishX },
+                  { translateY: fishY },
+                  { rotate: fishRotate },
+                ],
+              }}
+            >
+              <MaterialCommunityIcons name="fish" size={16} color={palette.accent} />
+            </Animated.View>
             <Animated.View
-              style={[
-                styles.waveFront,
-                { backgroundColor: palette.primaryDark, transform: [{ translateX: Animated.multiply(waveShift, -1) }] },
-              ]}
-            />
+              style={{
+                position: 'absolute',
+                bottom: 5,
+                opacity: prawnOpacity,
+                transform: [
+                  { translateX: prawnX },
+                  { translateY: prawnY },
+                  { scaleX: -1 },
+                ],
+              }}
+            >
+              <MaterialCommunityIcons name="fish" size={13} color={palette.primaryLight} />
+            </Animated.View>
+            <View style={[styles.waterTrack, { backgroundColor: `${palette.accent}25` }]}>
+              <Animated.View
+                style={[
+                  styles.waterFlowBar,
+                  { backgroundColor: palette.accent, transform: [{ translateX: waveShift }] },
+                ]}
+              />
+            </View>
           </View>
-        </FadeSlideIn>
         </View>
       </View>
 
@@ -781,54 +756,24 @@ const styles = StyleSheet.create({
     fontFamily: FONT.regular,
     marginTop: 1,
   },
-  oceanStage: {
-    flex: 1,
-    minHeight: 104,
-    borderRadius: 16,
-    borderWidth: 1,
+  waterLineStrip: {
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
     overflow: 'hidden',
     position: 'relative',
-    justifyContent: 'space-between',
-    padding: 12,
   },
-  oceanHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    zIndex: 3,
-  },
-  oceanBrand: {
-    fontSize: 13,
-    fontFamily: FONT.display,
-    letterSpacing: 0.4,
-  },
-  oceanSub: {
-    fontSize: 10.5,
-    fontFamily: FONT.semiBold,
-    color: 'rgba(255,255,255,0.72)',
-  },
-  jumpArena: {
-    flex: 1,
+  waterTrack: {
+    width: '100%',
+    height: 3.5,
+    borderRadius: 999,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 2,
   },
-  waveBack: {
-    position: 'absolute',
-    left: -36,
-    right: -36,
-    bottom: -26,
-    height: 58,
-    borderRadius: 120,
-    opacity: 0.45,
-  },
-  waveFront: {
-    position: 'absolute',
-    left: -48,
-    right: -48,
-    bottom: -36,
-    height: 56,
-    borderRadius: 140,
-    opacity: 0.65,
+  waterFlowBar: {
+    width: '65%',
+    height: 3.5,
+    borderRadius: 999,
   },
 });
