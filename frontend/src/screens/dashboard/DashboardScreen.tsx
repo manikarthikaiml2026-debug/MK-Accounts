@@ -108,6 +108,8 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
 
   const ctaScale = useRef(new Animated.Value(1)).current;
   const sheenAnim = useRef(new Animated.Value(0)).current;
+  const jumpAnim = useRef(new Animated.Value(0)).current;
+  const waveAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     const sheenLoop = Animated.loop(
@@ -127,11 +129,66 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
         Animated.delay(2600),
       ])
     );
+    const jumpLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(jumpAnim, {
+          toValue: 1,
+          duration: 1900,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.delay(500),
+        Animated.timing(jumpAnim, {
+          toValue: 0,
+          duration: 0,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+      ])
+    );
+    const waveLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(waveAnim, {
+          toValue: 1,
+          duration: 2400,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.timing(waveAnim, {
+          toValue: 0,
+          duration: 2400,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+      ])
+    );
     sheenLoop.start();
-    return () => sheenLoop.stop();
-  }, [sheenAnim]);
+    jumpLoop.start();
+    waveLoop.start();
+    return () => {
+      sheenLoop.stop();
+      jumpLoop.stop();
+      waveLoop.stop();
+    };
+  }, [sheenAnim, jumpAnim, waveAnim]);
 
   const sheenTranslate = sheenAnim.interpolate({ inputRange: [0, 1], outputRange: [-180, 520] });
+  const fishX = jumpAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-54, 0, 54] });
+  const fishY = jumpAnim.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [26, -18, -32, -16, 26] });
+  const fishRotate = jumpAnim.interpolate({
+    inputRange: [0, 0.25, 0.5, 0.75, 1],
+    outputRange: ['-32deg', '-18deg', '0deg', '20deg', '34deg'],
+  });
+  const fishOpacity = jumpAnim.interpolate({
+    inputRange: [0, 0.12, 0.5, 0.88, 1],
+    outputRange: [0, 1, 1, 1, 0],
+  });
+  const prawnX = jumpAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [44, 0, -44] });
+  const prawnY = jumpAnim.interpolate({ inputRange: [0, 0.3, 0.55, 0.8, 1], outputRange: [24, -10, -22, -8, 24] });
+  const prawnOpacity = jumpAnim.interpolate({
+    inputRange: [0, 0.18, 0.55, 0.86, 1],
+    outputRange: [0, 0.95, 1, 0.95, 0],
+  });
+  const waveShift = waveAnim.interpolate({ inputRange: [0, 1], outputRange: [-14, 14] });
 
   useFocusEffect(
     useCallback(() => {
@@ -377,6 +434,72 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
             />
           </View>
         </FadeSlideIn>
+
+        {/* Full-Screen Marine Wave & Jumping Fish / Prawn Stage */}
+        <FadeSlideIn delay={260} offsetY={12} scaleFrom={0.99} style={{ flex: 1, minHeight: 132 }}>
+          <View
+            style={[
+              styles.oceanStage,
+              {
+                backgroundColor: palette.primary,
+                borderColor: palette.cardBorder,
+              },
+            ]}
+          >
+            <View style={styles.oceanHeaderRow}>
+              <Text style={[styles.oceanBrand, { color: palette.goldLight }]}>
+                {businessName}
+              </Text>
+              <Text style={styles.oceanSub}>GSTIN 37AQFPM9201L1ZK</Text>
+            </View>
+
+            <View style={styles.jumpArena}>
+              {/* Leaping Fish */}
+              <Animated.View
+                style={{
+                  position: 'absolute',
+                  opacity: fishOpacity,
+                  transform: [
+                    { translateX: fishX },
+                    { translateY: fishY },
+                    { rotate: fishRotate },
+                  ],
+                }}
+              >
+                <MaterialCommunityIcons name="fish" size={34} color={palette.goldLight} />
+              </Animated.View>
+
+              {/* Jumping Prawn / Shrimp */}
+              <Animated.View
+                style={{
+                  position: 'absolute',
+                  opacity: prawnOpacity,
+                  transform: [
+                    { translateX: prawnX },
+                    { translateY: prawnY },
+                    { scaleX: -1 },
+                  ],
+                }}
+              >
+                <MaterialCommunityIcons name="fish" size={25} color="#7DD3FC" />
+              </Animated.View>
+            </View>
+
+            {/* Animated Ocean Waves */}
+            <Animated.View
+              style={[
+                styles.waveBack,
+                { backgroundColor: palette.accent, transform: [{ translateX: waveShift }] },
+              ]}
+            />
+            <Animated.View
+              style={[
+                styles.waveFront,
+                { backgroundColor: palette.primaryDark, transform: [{ translateX: Animated.multiply(waveShift, -1) }] },
+              ]}
+            />
+          </View>
+        </FadeSlideIn>
       </ScrollView>
 
       <Portal>
@@ -517,8 +640,9 @@ const styles = StyleSheet.create({
   },
   body: { flex: 1 },
   scrollContent: {
+    flexGrow: 1,
     padding: 16,
-    paddingBottom: 28,
+    paddingBottom: 16,
     maxWidth: 640,
     width: '100%',
     alignSelf: 'center',
@@ -632,5 +756,56 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontFamily: FONT.regular,
     marginTop: 1,
+  },
+  oceanStage: {
+    flex: 1,
+    minHeight: 132,
+    marginTop: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+    justifyContent: 'space-between',
+    padding: 14,
+  },
+  oceanHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    zIndex: 3,
+  },
+  oceanBrand: {
+    fontSize: 13,
+    fontFamily: FONT.display,
+    letterSpacing: 0.4,
+  },
+  oceanSub: {
+    fontSize: 10.5,
+    fontFamily: FONT.semiBold,
+    color: 'rgba(255,255,255,0.72)',
+  },
+  jumpArena: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+  },
+  waveBack: {
+    position: 'absolute',
+    left: -36,
+    right: -36,
+    bottom: -26,
+    height: 58,
+    borderRadius: 120,
+    opacity: 0.45,
+  },
+  waveFront: {
+    position: 'absolute',
+    left: -48,
+    right: -48,
+    bottom: -36,
+    height: 56,
+    borderRadius: 140,
+    opacity: 0.65,
   },
 });
