@@ -259,18 +259,70 @@ async function runFullFlowTest() {
       formatINRFromPaise(expectedMkClosing2 - toPaise(25000))
     );
 
-    // 6. Verify Mani Fishers & Karthik Fishers are 100% untouched (ZERO cross-customer merge!)
-    const maniLedger = await req(baseUrl, 'GET', `/customers/${maniId}/ledger`, undefined, token);
+    // 6. Verify Mani Fishers FIFO Bill Payment Status (Bill #1 ₹26L + Bill #2 ₹26L = ₹52L, Paid ₹48L -> Bill #1 PAID, Bill #2 PARTIAL Bal ₹4L)
+    const f1Create = await req(baseUrl, 'POST', '/bills', {
+      billDate: today,
+      customerId: maniId,
+      vehicleNumber: 'KA30F1111',
+      items: [{ particulars: '3-5 kg', boxes: 50, totalWeight: 2600 }],
+    }, token);
+    const f1Id = f1Create.json.data.bill._id;
+    await req(baseUrl, 'PUT', `/bills/${f1Id}/calculation`, {
+      defaultDeductionPercent: 0,
+      weightPrecision: 1,
+      weightRoundingMode: 'round',
+      amountRoundingMode: 'floor',
+      rows: [{ particulars: '3-5 kg', grossWeight: 2600, deductionPercent: 0, ratePaise: toPaise(1000) }],
+    }, token);
+    await req(baseUrl, 'PUT', `/bills/${f1Id}/expenses`, {
+      expenseTreatment: 'add',
+      expenses: [],
+    }, token);
+
+    const f2Create = await req(baseUrl, 'POST', '/bills', {
+      billDate: today,
+      customerId: maniId,
+      vehicleNumber: 'KA30F2222',
+      items: [{ particulars: '3-5 kg', boxes: 50, totalWeight: 2600 }],
+    }, token);
+    const f2Id = f2Create.json.data.bill._id;
+    await req(baseUrl, 'PUT', `/bills/${f2Id}/calculation`, {
+      defaultDeductionPercent: 0,
+      weightPrecision: 1,
+      weightRoundingMode: 'round',
+      amountRoundingMode: 'floor',
+      rows: [{ particulars: '3-5 kg', grossWeight: 2600, deductionPercent: 0, ratePaise: toPaise(1000) }],
+    }, token);
+    await req(baseUrl, 'PUT', `/bills/${f2Id}/expenses`, {
+      expenseTreatment: 'add',
+      expenses: [],
+    }, token);
+
+    // Customer pays ₹48,00,000 total (Bill 1 = ₹26L PAID, Bill 2 = ₹22L PARTIAL with ₹4L balance)
+    await req(baseUrl, 'POST', '/payments', {
+      customerId: maniId,
+      paymentDate: today,
+      amountPaise: toPaise(4800000),
+      method: 'bank_transfer',
+      clientRequestId: 'test_fifo_48l',
+    }, token);
+
+    const f1After = await req(baseUrl, 'GET', `/bills/${f1Id}`, undefined, token);
+    const f2After = await req(baseUrl, 'GET', `/bills/${f2Id}`, undefined, token);
+    const maniLedgerAfter = await req(baseUrl, 'GET', `/customers/${maniId}/ledger`, undefined, token);
+    assert.equal(f1After.json.data.bill.paymentStatus, 'paid');
+    assert.equal(f1After.json.data.bill.paidAmountPaise, toPaise(2600000));
+    assert.equal(f2After.json.data.bill.paymentStatus, 'partial');
+    assert.equal(f2After.json.data.bill.paidAmountPaise, toPaise(2200000));
+    assert.equal(maniLedgerAfter.json.data.summary.closingBalancePaise, toPaise(400000));
     const karthikLedger = await req(baseUrl, 'GET', `/customers/${karthikId}/ledger`, undefined, token);
-    assert.equal(maniLedger.json.data.summary.closingBalancePaise, 0);
-    assert.equal(maniLedger.json.data.entries.length, 0);
     assert.equal(karthikLedger.json.data.summary.closingBalancePaise, toPaise(-10000));
-    console.log('✅ 6. Zero cross-customer merge verified (Mani = ₹0, Karthik = -₹10,000)');
+    console.log('✅ 6. FIFO Payment Status (Bill #1 PAID, Bill #2 PARTIAL ₹4,00,000 bal) & zero cross-customer merge verified!');
 
     // 7. Duplicate Bill + Lock/Unlock + History Search + Reset All Data
     const dup = await req(baseUrl, 'POST', `/bills/${b2Id}/duplicate`, undefined, token);
     assert.equal(dup.status, 201);
-    assert.equal(dup.json.data.bill.billNumber, '3');
+    assert.equal(dup.json.data.bill.billNumber, '5');
 
     const lockRes = await req(baseUrl, 'POST', `/bills/${b2Id}/lock`, { locked: true }, token);
     assert.equal(lockRes.json.data.bill.isLocked, true);

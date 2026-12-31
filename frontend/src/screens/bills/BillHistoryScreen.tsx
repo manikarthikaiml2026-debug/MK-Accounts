@@ -209,7 +209,11 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
                     {b.status.replace('_', ' ').toUpperCase()}
                   </Chip>
                   <Chip compact textStyle={{ color: statusColor(b.paymentStatus), fontWeight: '700' }}>
-                    {b.paymentStatus.toUpperCase()}
+                    {b.paymentStatus === 'partial'
+                      ? `PARTIALLY PAID · Bal: ${formatINR(
+                          Math.max(0, b.finalTransactionAmountPaise - (b.paidAmountPaise || 0))
+                        )}`
+                      : b.paymentStatus.toUpperCase()}
                   </Chip>
                 </View>
               </View>

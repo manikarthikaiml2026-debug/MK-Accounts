@@ -316,25 +316,41 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route, navigation }) => 
             No bills recorded yet for this customer.
           </Text>
         ) : (
-          orderedBills.map((b) => (
-            <Pressable
-              key={b._id}
-              onPress={() => navigation.navigate('BillSummary', { billId: b._id })}
-              style={[styles.billRow, { borderBottomColor: palette.cardBorder }]}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontWeight: '700', color: palette.textPrimary }}>
-                  Bill #{b.billNumber} · {b.vehicleNumber}
+          orderedBills.map((b) => {
+            const billBal = Math.max(0, b.finalTransactionAmountPaise - (b.paidAmountPaise || 0));
+            const statusText =
+              b.paymentStatus === 'paid'
+                ? 'PAID'
+                : b.paymentStatus === 'partial'
+                ? `PARTIALLY PAID · Bal: ${formatINR(billBal)}`
+                : 'UNPAID';
+            const statusColor =
+              b.paymentStatus === 'paid'
+                ? palette.success
+                : b.paymentStatus === 'partial'
+                ? palette.warning
+                : palette.danger;
+            return (
+              <Pressable
+                key={b._id}
+                onPress={() => navigation.navigate('BillSummary', { billId: b._id })}
+                style={[styles.billRow, { borderBottomColor: palette.cardBorder }]}
+              >
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <Text style={{ fontWeight: '700', color: palette.textPrimary }}>
+                    Bill #{b.billNumber} · {b.vehicleNumber}
+                  </Text>
+                  <Text variant="bodySmall" style={{ color: palette.textSecondary }}>
+                    {formatDisplayDate(b.billDate)} ·{' '}
+                    <Text style={{ color: statusColor, fontWeight: '700' }}>{statusText}</Text>
+                  </Text>
+                </View>
+                <Text style={{ fontWeight: '800', color: palette.primary }}>
+                  {formatINR(b.finalTransactionAmountPaise)}
                 </Text>
-                <Text variant="bodySmall" style={{ color: palette.textSecondary }}>
-                  {formatDisplayDate(b.billDate)}
-                </Text>
-              </View>
-              <Text style={{ fontWeight: '800', color: palette.primary }}>
-                {formatINR(b.finalTransactionAmountPaise)}
-              </Text>
-            </Pressable>
-          ))
+              </Pressable>
+            );
+          })
         )}
 
         <Divider style={{ marginVertical: 8 }} />

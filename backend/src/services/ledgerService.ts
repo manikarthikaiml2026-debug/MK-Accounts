@@ -127,6 +127,8 @@ export async function rebuildCustomerLedger(
   customer.currentBalancePaise = runningBalance;
   await customer.save({ session: session ?? undefined });
 
+  await syncCustomerBillStatuses(cId, session);
+
   return runningBalance;
 }
 
@@ -368,29 +370,72 @@ export async function getCustomerBalanceBeforeBill(params: {
 }
 
 /**
- * Recomputes Bill.paidAmountPaise and Bill.paymentStatus from all Payments linked to that bill.
+ * Allocates all customer payments across their bills in chronological FIFO order:
+ * Example: Bill #1 (₹26L) + Bill #2 (₹26L) = ₹52L, Customer Paid = ₹48L
+ *   -> Bill #1: paidAmountPaise = ₹26L ('paid')
+ *   -> Bill #2: paidAmountPaise = ₹22L ('partial', remaining balance ₹4L)
+ */
+export async function syncCustomerBillStatuses(
+  customerId: string | Types.ObjectId,
+  session?: mongoose.ClientSession | null
+): Promise<void> {
+  const cId = typeof customerId === 'string' ? new Types.ObjectId(customerId) : customerId;
+  const customer = await Customer.findById(cId).session(session ?? null).lean();
+  if (!customer) return;
+
+  const [payAgg, bills] = await Promise.all([
+    Payment.aggregate([
+      { $match: { customerId: cId } },
+      { $group: { _id: null, total: { $sum: '$amountPaise' } } },
+    ]).session(session ?? null),
+    Bill.find({ customerId: cId, status: { $ne: 'cancelled' } })
+      .sort({ billDate: 1, createdAt: 1, _id: 1 })
+      .session(session ?? null)
+      .lean(),
+  ]);
+
+  const totalPaymentsPaise = payAgg[0]?.total ?? 0;
+  // Positive opening balance is settled first; negative opening balance (advance) adds credit
+  let remainingCredit = Math.max(0, totalPaymentsPaise - (customer.openingBalancePaise || 0));
+
+  const bulkOps: mongoose.AnyBulkWriteOperation<any>[] = [];
+  for (const b of bills) {
+    const due = Math.max(0, b.finalTransactionAmountPaise || 0);
+    const allocated = due > 0 ? Math.min(remainingCredit, due) : 0;
+    remainingCredit = Math.max(0, remainingCredit - allocated);
+
+    const nextStatus =
+      due <= 0
+        ? 'unpaid'
+        : allocated >= due
+        ? 'paid'
+        : allocated > 0
+        ? 'partial'
+        : 'unpaid';
+
+    if (b.paidAmountPaise !== allocated || b.paymentStatus !== nextStatus) {
+      bulkOps.push({
+        updateOne: {
+          filter: { _id: b._id },
+          update: { $set: { paidAmountPaise: allocated, paymentStatus: nextStatus } },
+        },
+      });
+    }
+  }
+
+  if (bulkOps.length > 0) {
+    await Bill.bulkWrite(bulkOps, { session: session ?? undefined });
+  }
+}
+
+/**
+ * Recomputes Bill.paidAmountPaise and Bill.paymentStatus via customer FIFO allocation.
  */
 export async function syncBillPaymentStatus(billId?: Types.ObjectId | null): Promise<void> {
   if (!billId) return;
-  const bill = await Bill.findById(billId);
+  const bill = await Bill.findById(billId).select('customerId').lean();
   if (!bill) return;
-
-  const agg = await Payment.aggregate([
-    { $match: { billId: bill._id } },
-    { $group: { _id: null, total: { $sum: '$amountPaise' } } },
-  ]);
-  const paid = agg[0]?.total ?? 0;
-  bill.paidAmountPaise = paid;
-
-  if (paid <= 0) {
-    bill.paymentStatus = 'unpaid';
-  } else if (paid >= bill.finalTransactionAmountPaise && bill.finalTransactionAmountPaise > 0) {
-    bill.paymentStatus = 'paid';
-  } else {
-    bill.paymentStatus = 'partial';
-  }
-
-  await bill.save();
+  await syncCustomerBillStatuses(bill.customerId);
 }
 
 /**
