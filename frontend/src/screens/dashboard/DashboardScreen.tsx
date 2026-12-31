@@ -11,6 +11,7 @@ import { customersApi } from '../../api/customersApi';
 import { APP_LOGO } from '../../components/AnimatedLoader';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { FadeSlideIn } from '../../components/FadeSlideIn';
+import { OceanRibbon } from '../../components/OceanRibbon';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -108,89 +109,62 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
 
   const ctaScale = useRef(new Animated.Value(1)).current;
   const sheenAnim = useRef(new Animated.Value(0)).current;
-  const jumpAnim = useRef(new Animated.Value(0)).current;
-  const waveAnim = useRef(new Animated.Value(0)).current;
+  const pulseAnim = useRef(new Animated.Value(0)).current;
+  const entranceLogo = useRef(new Animated.Value(0.84)).current;
 
   useEffect(() => {
+    const useNative = Platform.OS !== 'web';
+    Animated.spring(entranceLogo, {
+      toValue: 1,
+      friction: 6,
+      tension: 120,
+      useNativeDriver: useNative,
+    }).start();
+
     const sheenLoop = Animated.loop(
       Animated.sequence([
-        Animated.delay(1600),
+        Animated.delay(1400),
         Animated.timing(sheenAnim, {
           toValue: 1,
           duration: 1300,
           easing: Easing.inOut(Easing.quad),
-          useNativeDriver: Platform.OS !== 'web',
+          useNativeDriver: useNative,
         }),
         Animated.timing(sheenAnim, {
           toValue: 0,
           duration: 0,
-          useNativeDriver: Platform.OS !== 'web',
+          useNativeDriver: useNative,
         }),
-        Animated.delay(2600),
+        Animated.delay(2400),
       ])
     );
-    const jumpLoop = Animated.loop(
+    const pulseLoop = Animated.loop(
       Animated.sequence([
-        Animated.timing(jumpAnim, {
+        Animated.timing(pulseAnim, {
           toValue: 1,
-          duration: 1900,
+          duration: 2000,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== 'web',
+          useNativeDriver: useNative,
         }),
-        Animated.delay(500),
-        Animated.timing(jumpAnim, {
+        Animated.timing(pulseAnim, {
           toValue: 0,
-          duration: 0,
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-      ])
-    );
-    const waveLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(waveAnim, {
-          toValue: 1,
-          duration: 2400,
+          duration: 2000,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-        Animated.timing(waveAnim, {
-          toValue: 0,
-          duration: 2400,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== 'web',
+          useNativeDriver: useNative,
         }),
       ])
     );
     sheenLoop.start();
-    jumpLoop.start();
-    waveLoop.start();
+    pulseLoop.start();
     return () => {
       sheenLoop.stop();
-      jumpLoop.stop();
-      waveLoop.stop();
+      pulseLoop.stop();
     };
-  }, [sheenAnim, jumpAnim, waveAnim]);
+  }, [sheenAnim, pulseAnim, entranceLogo]);
 
   const sheenTranslate = sheenAnim.interpolate({ inputRange: [0, 1], outputRange: [-180, 520] });
-  const ctaPulse = waveAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.018] });
-  const ctaIconScale = waveAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] });
-  const fishX = jumpAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-36, 0, 36] });
-  const fishY = jumpAnim.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [10, -8, -14, -7, 10] });
-  const fishRotate = jumpAnim.interpolate({
-    inputRange: [0, 0.25, 0.5, 0.75, 1],
-    outputRange: ['-28deg', '-14deg', '0deg', '16deg', '28deg'],
-  });
-  const fishOpacity = jumpAnim.interpolate({
-    inputRange: [0, 0.15, 0.5, 0.85, 1],
-    outputRange: [0, 1, 1, 1, 0],
-  });
-  const prawnX = jumpAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [56, 20, -16] });
-  const prawnY = jumpAnim.interpolate({ inputRange: [0, 0.3, 0.55, 0.8, 1], outputRange: [10, -5, -10, -4, 10] });
-  const prawnOpacity = jumpAnim.interpolate({
-    inputRange: [0, 0.18, 0.55, 0.86, 1],
-    outputRange: [0, 0.9, 1, 0.9, 0],
-  });
-  const waveShift = waveAnim.interpolate({ inputRange: [0, 1], outputRange: [-18, 18] });
+  const ctaPulse = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.016] });
+  const ctaIconScale = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] });
 
   useFocusEffect(
     useCallback(() => {
@@ -270,9 +244,9 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
       {/* Sleek Single-Row Header */}
       <View style={[styles.topBar, { backgroundColor: palette.primaryDark }]}>
         <View style={styles.brandRow}>
-          <View style={styles.logoFrame}>
+          <Animated.View style={[styles.logoFrame, { transform: [{ scale: entranceLogo }] }]}>
             <Image source={APP_LOGO} style={styles.logoImg} resizeMode="cover" />
-          </View>
+          </Animated.View>
           <View style={{ flex: 1 }}>
             <Text style={styles.brandTitle} numberOfLines={1}>
               {appName}
@@ -442,45 +416,8 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
           </FadeSlideIn>
 
           {/* Full-Screen Marine Wave & Jumping Fish Stage */}
-          {/* Slim Flowing Blue Water Line with Tiny Jumping Fish */}
-          <View style={styles.waterLineStrip}>
-            <Animated.View
-              style={{
-                position: 'absolute',
-                bottom: 5,
-                opacity: fishOpacity,
-                transform: [
-                  { translateX: fishX },
-                  { translateY: fishY },
-                  { rotate: fishRotate },
-                ],
-              }}
-            >
-              <MaterialCommunityIcons name="fish" size={16} color={palette.accent} />
-            </Animated.View>
-            <Animated.View
-              style={{
-                position: 'absolute',
-                bottom: 5,
-                opacity: prawnOpacity,
-                transform: [
-                  { translateX: prawnX },
-                  { translateY: prawnY },
-                  { rotate: fishRotate },
-                ],
-              }}
-            >
-              <Text style={{ fontSize: 15, lineHeight: 17 }}>🦐</Text>
-            </Animated.View>
-            <View style={[styles.waterTrack, { backgroundColor: `${palette.accent}25` }]}>
-              <Animated.View
-                style={[
-                  styles.waterFlowBar,
-                  { backgroundColor: palette.accent, transform: [{ translateX: waveShift }] },
-                ]}
-              />
-            </View>
-          </View>
+          {/* Realistic Slim Ocean-Wave Ribbon with Leaping Fish & Prawn */}
+          <OceanRibbon />
         </View>
       </View>
 
@@ -755,25 +692,5 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontFamily: FONT.regular,
     marginTop: 1,
-  },
-  waterLineStrip: {
-    height: 28,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  waterTrack: {
-    width: '100%',
-    height: 3.5,
-    borderRadius: 999,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  waterFlowBar: {
-    width: '65%',
-    height: 3.5,
-    borderRadius: 999,
   },
 });
