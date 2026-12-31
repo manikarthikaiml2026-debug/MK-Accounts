@@ -422,7 +422,19 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
       </View>
 
       <Portal>
-        <Dialog visible={addUserVisible} onDismiss={() => setAddUserVisible(false)}>
+        <Dialog
+          visible={addUserVisible}
+          onDismiss={() => setAddUserVisible(false)}
+          style={{
+            borderRadius: 16,
+            backgroundColor: palette.surface,
+            borderWidth: 1,
+            borderColor: palette.cardBorder,
+            maxWidth: 440,
+            width: '92%',
+            alignSelf: 'center',
+          }}
+        >
           <Dialog.Title>Add Staff / Client Login</Dialog.Title>
           <Dialog.Content>
             <Text variant="bodySmall" style={{ color: palette.textSecondary, marginBottom: 10 }}>

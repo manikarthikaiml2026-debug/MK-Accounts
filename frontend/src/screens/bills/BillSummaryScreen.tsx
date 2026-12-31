@@ -530,15 +530,15 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
 
           <Button
             mode="contained"
-            icon="whatsapp"
-            buttonColor="#16A34A"
+            icon="share-variant"
+            buttonColor="#0D7C52"
             textColor="#FFFFFF"
             disabled={busy}
             onPress={() => void handlePdfAction('whatsapp')}
             style={[styles.fullBtn, { marginTop: 10 }]}
             contentStyle={{ paddingVertical: 5 }}
           >
-            Share Screenshot on WhatsApp
+            Share Details
           </Button>
 
           <Button

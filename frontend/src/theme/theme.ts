@@ -106,7 +106,7 @@ export const darkPalette: AppPalette = {
 
 export const paperLightTheme: MD3Theme = {
   ...MD3LightTheme,
-  roundness: 14,
+  roundness: 4,
   colors: {
     ...MD3LightTheme.colors,
     primary: lightPalette.primary,
@@ -127,7 +127,7 @@ export const paperLightTheme: MD3Theme = {
 
 export const paperDarkTheme: MD3Theme = {
   ...MD3DarkTheme,
-  roundness: 14,
+  roundness: 4,
   colors: {
     ...MD3DarkTheme.colors,
     primary: darkPalette.gold,

@@ -103,7 +103,16 @@ export const DateFilterBar: React.FC<DateFilterBarProps> = ({
       </ScrollView>
 
       <Portal>
-        <Dialog visible={dialogVisible} onDismiss={() => setDialogVisible(false)}>
+        <Dialog
+          visible={dialogVisible}
+          onDismiss={() => setDialogVisible(false)}
+          style={{
+            borderRadius: 16,
+            maxWidth: 420,
+            width: '90%',
+            alignSelf: 'center',
+          }}
+        >
           <Dialog.Title>Custom Date Range</Dialog.Title>
           <Dialog.Content>
             <TextInput
