@@ -16,6 +16,7 @@ import { customersApi, paymentsApi } from '../../api/customersApi';
 import { getApiErrorMessage } from '../../api/client';
 import { AnimatedLoader } from '../../components/AnimatedLoader';
 import { ErrorBanner } from '../../components/ErrorBanner';
+import { FadeSlideIn } from '../../components/FadeSlideIn';
 import { useAppTheme } from '../../context/ThemeContext';
 import type { RootStackParamList } from '../../navigation/types';
 import type { CustomerLedgerResponse, PaymentMethod } from '../../types/api';
@@ -184,7 +185,8 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route, navigation }) => 
       {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
 
       {/* Outstanding Balance Hero */}
-      <View style={[styles.heroCard, { backgroundColor: palette.primary }]}>
+      <FadeSlideIn delay={20} offsetY={10}>
+        <View style={[styles.heroCard, { backgroundColor: palette.primary, borderColor: palette.gold, borderWidth: 1.2 }]}>
         <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13 }}>
           {customer.name} {customer.phone ? `· ${customer.phone}` : ''}
         </Text>
@@ -209,7 +211,8 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route, navigation }) => 
             <Text style={styles.heroStatVal}>{formatINR(summary.totalInterestAdjustmentsPaise)}</Text>
           </View>
         </View>
-      </View>
+        </View>
+      </FadeSlideIn>
 
       {/* Inline Today's Payment Received Card — reduces directly from Outstanding Balance */}
       <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.cardBorder }]}>

@@ -253,7 +253,8 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
         </View>
       </View>
 
-      {/* Subtle gold divider strip */}
+      {/* Subtle teal + gold dual royal trim */}
+      <View style={[styles.tealTrim, { backgroundColor: palette.accent }]} />
       <View style={[styles.goldTrim, { backgroundColor: palette.gold }]} />
 
       <ScrollView
@@ -461,7 +462,8 @@ const styles = StyleSheet.create({
   headerAppName: { color: '#FFFFFF', fontSize: 25, fontWeight: '800', letterSpacing: -0.4 },
   headerSubtitle: { fontSize: 11.5, fontWeight: '700', letterSpacing: 1.4, marginTop: 1 },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
-  goldTrim: { height: 2, width: '100%', opacity: 0.92 },
+  tealTrim: { height: 2, width: '100%', opacity: 0.85 },
+  goldTrim: { height: 2.5, width: '100%', opacity: 0.95 },
   body: { flex: 1 },
   scrollContent: { padding: 20, paddingTop: 22, paddingBottom: 38, maxWidth: 680, width: '100%', alignSelf: 'center' },
   welcomeRow: {

@@ -19,6 +19,7 @@ import { getApiErrorMessage } from '../../api/client';
 import { AnimatedLoader } from '../../components/AnimatedLoader';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ErrorBanner } from '../../components/ErrorBanner';
+import { FadeSlideIn } from '../../components/FadeSlideIn';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import type { RootStackParamList } from '../../navigation/types';
@@ -176,15 +177,15 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
         {errorMsg ? <ErrorBanner message={errorMsg} onRetry={() => void load(search, paymentFilter)} /> : null}
         {loading && !refreshing ? <AnimatedLoader message="Loading bills..." /> : null}
 
-        {bills.map((b) => (
-          <Pressable
-            key={b._id}
-            onPress={() => navigation.navigate('BillSummary', { billId: b._id })}
-            style={[
-              styles.card,
-              { backgroundColor: palette.surface, borderColor: palette.cardBorder },
-            ]}
-          >
+        {bills.map((b, idx) => (
+          <FadeSlideIn key={b._id} delay={idx < 8 ? idx * 35 : 0} offsetY={10}>
+            <Pressable
+              onPress={() => navigation.navigate('BillSummary', { billId: b._id })}
+              style={[
+                styles.card,
+                { backgroundColor: palette.surface, borderColor: palette.cardBorder },
+              ]}
+            >
             <View style={styles.rowBetween}>
               <Text variant="titleMedium" style={{ fontWeight: '800', color: palette.primary }}>
                 Bill #{b.billNumber} {b.isLocked ? '🔒' : ''}
@@ -236,7 +237,8 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
                 </View>
               </View>
             </View>
-          </Pressable>
+            </Pressable>
+          </FadeSlideIn>
         ))}
 
         {!loading && bills.length === 0 ? (

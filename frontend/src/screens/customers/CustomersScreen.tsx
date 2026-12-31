@@ -16,6 +16,7 @@ import { customersApi } from '../../api/customersApi';
 import { getApiErrorMessage } from '../../api/client';
 import { AnimatedLoader } from '../../components/AnimatedLoader';
 import { ErrorBanner } from '../../components/ErrorBanner';
+import { FadeSlideIn } from '../../components/FadeSlideIn';
 import { useAppTheme } from '../../context/ThemeContext';
 import type { RootStackParamList } from '../../navigation/types';
 import type { CustomerRecord } from '../../types/api';
@@ -144,22 +145,22 @@ export const CustomersScreen: React.FC<Props> = ({ navigation }) => {
             : palette.surfaceVariant;
 
           return (
-            <Pressable
-              key={c._id}
-              onPress={() =>
-                navigation.navigate('CustomerLedger', {
-                  customerId: c._id,
-                  customerName: c.name,
-                })
-              }
-              style={({ pressed }) => [
-                styles.card,
-                {
-                  backgroundColor: pressed ? palette.surfaceVariant : palette.surface,
-                  borderColor: palette.cardBorder,
-                },
-              ]}
-            >
+            <FadeSlideIn key={c._id} delay={filtered.indexOf(c) < 8 ? filtered.indexOf(c) * 35 : 0} offsetY={10}>
+              <Pressable
+                onPress={() =>
+                  navigation.navigate('CustomerLedger', {
+                    customerId: c._id,
+                    customerName: c.name,
+                  })
+                }
+                style={({ pressed }) => [
+                  styles.card,
+                  {
+                    backgroundColor: pressed ? palette.surfaceVariant : palette.surface,
+                    borderColor: palette.cardBorder,
+                  },
+                ]}
+              >
               <View style={[styles.avatar, { backgroundColor: palette.primaryDark }]}>
                 <Text style={{ color: palette.goldLight, fontWeight: '800', fontSize: 15 }}>
                   {getInitials(c.name)}
@@ -188,7 +189,8 @@ export const CustomersScreen: React.FC<Props> = ({ navigation }) => {
                   {formatINR(c.currentBalancePaise)}
                 </Text>
               </View>
-            </Pressable>
+              </Pressable>
+            </FadeSlideIn>
           );
         })}
 

@@ -25,30 +25,30 @@ export interface AppPalette {
 }
 
 /**
- * Royal Maritime Navy & Champagne Gold palette tailored for M.K. Fisheries.
+ * Royal Maritime Navy, Ocean Teal & Champagne Gold palette tailored for APARNA SEA FOODS.
  */
 export const lightPalette: AppPalette = {
   primary: '#0A2540',
-  primaryDark: '#061A2E',
+  primaryDark: '#051626',
   primaryLight: '#17426F',
-  accent: '#1E5A99',
-  gold: '#C59B3B',
-  goldLight: '#E3C572',
-  goldSoft: '#FBF5E6',
-  background: '#F4F6FA',
+  accent: '#146C80',
+  gold: '#C89D3C',
+  goldLight: '#EBD085',
+  goldSoft: '#FCF6E8',
+  background: '#F5F7FB',
   surface: '#FFFFFF',
-  surfaceVariant: '#EAEFF7',
-  cardBorder: '#E0E7F1',
-  textPrimary: '#0C1E33',
-  textSecondary: '#546A82',
+  surfaceVariant: '#ECF1F8',
+  cardBorder: '#DCE4EF',
+  textPrimary: '#0B1C2E',
+  textSecondary: '#51677E',
   success: '#0E7C52',
   successSoft: '#E6F6EF',
   warning: '#B26B0B',
   warningSoft: '#FEF4E4',
   danger: '#B83227',
   dangerSoft: '#FCECEB',
-  infoSoft: '#EBF2FA',
-  shadow: 'rgba(10, 37, 64, 0.08)',
+  infoSoft: '#EAF2FA',
+  shadow: 'rgba(5, 22, 38, 0.09)',
 };
 
 export const darkPalette: AppPalette = {
@@ -95,16 +95,16 @@ export const paperLightTheme: MD3Theme = {
   },
   fonts: {
     ...MD3LightTheme.fonts,
-    headlineLarge: { ...MD3LightTheme.fonts.headlineLarge, fontWeight: '800', letterSpacing: -0.5 },
-    headlineMedium: { ...MD3LightTheme.fonts.headlineMedium, fontWeight: '800', letterSpacing: -0.4 },
-    headlineSmall: { ...MD3LightTheme.fonts.headlineSmall, fontWeight: '700', letterSpacing: -0.2 },
-    titleLarge: { ...MD3LightTheme.fonts.titleLarge, fontSize: 19, fontWeight: '700', letterSpacing: -0.2 },
-    titleMedium: { ...MD3LightTheme.fonts.titleMedium, fontSize: 16, fontWeight: '700' },
-    titleSmall: { ...MD3LightTheme.fonts.titleSmall, fontSize: 14, fontWeight: '700', letterSpacing: 0.1 },
-    bodyLarge: { ...MD3LightTheme.fonts.bodyLarge, fontSize: 15.5, lineHeight: 22 },
-    bodyMedium: { ...MD3LightTheme.fonts.bodyMedium, fontSize: 14.5, lineHeight: 21 },
-    bodySmall: { ...MD3LightTheme.fonts.bodySmall, fontSize: 12.8, lineHeight: 18 },
-    labelLarge: { ...MD3LightTheme.fonts.labelLarge, fontSize: 14, fontWeight: '700', letterSpacing: 0.2 },
+    headlineLarge: { ...MD3LightTheme.fonts.headlineLarge, fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },
+    headlineMedium: { ...MD3LightTheme.fonts.headlineMedium, fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
+    headlineSmall: { ...MD3LightTheme.fonts.headlineSmall, fontSize: 21, fontWeight: '800', letterSpacing: -0.2 },
+    titleLarge: { ...MD3LightTheme.fonts.titleLarge, fontSize: 18.5, fontWeight: '800', letterSpacing: -0.2 },
+    titleMedium: { ...MD3LightTheme.fonts.titleMedium, fontSize: 15.5, fontWeight: '700', letterSpacing: -0.1 },
+    titleSmall: { ...MD3LightTheme.fonts.titleSmall, fontSize: 13.5, fontWeight: '700', letterSpacing: 0.1 },
+    bodyLarge: { ...MD3LightTheme.fonts.bodyLarge, fontSize: 15, lineHeight: 22 },
+    bodyMedium: { ...MD3LightTheme.fonts.bodyMedium, fontSize: 14, lineHeight: 20 },
+    bodySmall: { ...MD3LightTheme.fonts.bodySmall, fontSize: 12.5, lineHeight: 18 },
+    labelLarge: { ...MD3LightTheme.fonts.labelLarge, fontSize: 13.5, fontWeight: '700', letterSpacing: 0.2 },
   },
 };
 
