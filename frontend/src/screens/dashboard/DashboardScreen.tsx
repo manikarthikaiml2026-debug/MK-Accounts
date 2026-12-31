@@ -309,12 +309,12 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
 
         {/* Welcome Greeting Strip */}
         <View style={styles.greetingBar}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.welcomeLabel}>
-              {user?.name ? `Welcome back, ${user.name}` : `Welcome back, ${businessName}`}
-            </Text>
-            <Text style={styles.welcomeSub}>
-              Aparna Sea Foods — Precision Billing, Smart Calculations & Trusted Ledger
+          <View style={{ flex: 1, paddingRight: 8 }}>
+            <Text style={styles.welcomeLabel} numberOfLines={1}>
+              <Text style={styles.welcomePrefix}>Welcome back, </Text>
+              <Text style={[styles.welcomeName, { color: palette.goldLight }]}>
+                {user?.name || 'Aparna Sea Foods'}
+              </Text>
             </Text>
           </View>
           <View style={[styles.rolePill, { borderColor: 'rgba(235, 208, 133, 0.45)' }]}>
@@ -623,8 +623,27 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: 'rgba(255,255,255,0.12)',
   },
-  welcomeLabel: { color: '#FFFFFF', fontSize: 14.5, fontWeight: '700' },
-  welcomeSub: { color: 'rgba(255,255,255,0.72)', fontSize: 12, marginTop: 1 },
+  welcomeLabel: {
+    fontSize: 16,
+    letterSpacing: 0.2,
+  },
+  welcomePrefix: {
+    color: 'rgba(255, 255, 255, 0.82)',
+    fontSize: 14.5,
+    fontWeight: '500',
+  },
+  welcomeName: {
+    fontSize: 17.5,
+    fontWeight: '700',
+    fontStyle: 'italic',
+    letterSpacing: 0.4,
+    fontFamily: Platform.select({
+      web: 'Georgia, "Palatino Linotype", "Book Antiqua", serif',
+      ios: 'Georgia',
+      android: 'serif',
+      default: 'serif',
+    }),
+  },
   rolePill: {
     borderWidth: 1,
     backgroundColor: 'rgba(200, 157, 60, 0.14)',
