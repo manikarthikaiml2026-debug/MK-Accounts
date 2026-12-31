@@ -581,8 +581,8 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
             >
               Duplicate Bill
             </Button>
-            {isAdmin ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              {isAdmin ? (
                 <Button
                   mode="text"
                   icon={bill.isLocked ? 'lock-open-outline' : 'lock-outline'}
@@ -591,17 +591,17 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
                 >
                   {bill.isLocked ? 'Unlock' : 'Lock'}
                 </Button>
-                <Button
-                  mode="text"
-                  icon="delete-outline"
-                  textColor={palette.danger}
-                  disabled={busy}
-                  onPress={() => setDeleteDialogVisible(true)}
-                >
-                  Delete
-                </Button>
-              </View>
-            ) : null}
+              ) : null}
+              <Button
+                mode="text"
+                icon="delete-outline"
+                textColor={palette.danger}
+                disabled={busy}
+                onPress={() => setDeleteDialogVisible(true)}
+              >
+                Delete
+              </Button>
+            </View>
           </View>
         </View>
 
@@ -628,6 +628,7 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
         message={`This will permanently delete Bill #${bill.billNumber} (${bill.customerNameSnapshot}) and update the customer's outstanding balance.`}
         confirmLabel={deleting ? 'Deleting...' : 'Delete Bill'}
         destructive
+        requireConfirmationText="DELETE"
         onCancel={() => !deleting && setDeleteDialogVisible(false)}
         onConfirm={() => void handleDeleteBill()}
       />

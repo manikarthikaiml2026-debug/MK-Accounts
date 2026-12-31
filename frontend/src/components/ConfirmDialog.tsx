@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { Button, Dialog, Portal, Text } from 'react-native-paper';
+import { Button, Dialog, Portal, Text, TextInput } from 'react-native-paper';
 import { useAppTheme } from '../context/ThemeContext';
 import { FONT } from '../theme/theme';
 
@@ -11,6 +11,7 @@ interface ConfirmDialogProps {
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
+  requireConfirmationText?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -22,10 +23,22 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
   destructive = false,
+  requireConfirmationText,
   onConfirm,
   onCancel,
 }) => {
   const { palette } = useAppTheme();
+  const [typedCode, setTypedCode] = useState('');
+
+  useEffect(() => {
+    if (!visible) {
+      setTypedCode('');
+    }
+  }, [visible]);
+
+  const isConfirmed =
+    !requireConfirmationText ||
+    typedCode.trim().toUpperCase() === requireConfirmationText.toUpperCase();
 
   return (
     <Portal>
@@ -43,6 +56,17 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         <Dialog.Title style={[styles.title, { color: palette.textPrimary }]}>{title}</Dialog.Title>
         <Dialog.Content>
           <Text style={[styles.message, { color: palette.textSecondary }]}>{message}</Text>
+          {requireConfirmationText ? (
+            <TextInput
+              mode="outlined"
+              dense
+              label={`Type ${requireConfirmationText} to confirm`}
+              value={typedCode}
+              onChangeText={setTypedCode}
+              autoCapitalize="characters"
+              style={{ marginTop: 12 }}
+            />
+          ) : null}
         </Dialog.Content>
         <Dialog.Actions style={styles.actions}>
           <Button
@@ -57,6 +81,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             mode="contained"
             buttonColor={destructive ? palette.danger : palette.primary}
             textColor="#FFFFFF"
+            disabled={!isConfirmed}
             style={styles.btn}
             onPress={onConfirm}
           >

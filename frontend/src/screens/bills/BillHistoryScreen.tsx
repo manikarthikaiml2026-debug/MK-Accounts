@@ -407,6 +407,7 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
         }
         confirmLabel={deleting ? 'Deleting...' : 'Delete Bill'}
         destructive
+        requireConfirmationText="DELETE"
         onCancel={() => !deleting && setDeleteTarget(null)}
         onConfirm={() => void handleDeleteBill()}
       />
@@ -417,6 +418,7 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
         message="This will permanently delete the selected bills and recalculate the affected customers' balances."
         confirmLabel={bulkDeleting ? 'Deleting...' : `Delete ${selectedIds.length} Bills`}
         destructive
+        requireConfirmationText="DELETE"
         onCancel={() => !bulkDeleting && setBulkDeleteVisible(false)}
         onConfirm={() => void handleBulkDelete()}
       />
