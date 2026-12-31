@@ -11,6 +11,7 @@ import { Text } from 'react-native-paper';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { useAppTheme } from '../context/ThemeContext';
+import { FONT } from '../theme/theme';
 import { AnimatedLoader } from '../components/AnimatedLoader';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
@@ -86,7 +87,7 @@ export const RootNavigator: React.FC = () => {
         screenOptions={{
           headerStyle: { backgroundColor: palette.primaryDark },
           headerTintColor: '#FFFFFF',
-          headerTitleStyle: { fontWeight: '800', fontSize: 17, letterSpacing: 0.1 },
+          headerTitleStyle: { fontFamily: FONT.bold, fontSize: 17.5, letterSpacing: 0.1 },
           animation: 'slide_from_right',
         }}
       >

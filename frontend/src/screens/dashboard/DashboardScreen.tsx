@@ -14,6 +14,7 @@ import { FadeSlideIn } from '../../components/FadeSlideIn';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useAppTheme } from '../../context/ThemeContext';
+import { FONT } from '../../theme/theme';
 import type { RootStackParamList } from '../../navigation/types';
 import type { UserRole } from '../../types/api';
 import { offlineQueue } from '../../utils/offlineQueue';
@@ -95,15 +96,9 @@ const BentoCard: React.FC<BentoCardProps> = ({
               variant="titleMedium"
               style={{
                 color: palette.textPrimary,
-                fontWeight: '700',
-                fontSize: 17,
+                fontFamily: FONT.display,
+                fontSize: 17.5,
                 letterSpacing: 0.1,
-                fontFamily: Platform.select({
-                  web: 'Georgia, "Times New Roman", serif',
-                  ios: 'Georgia',
-                  android: 'serif',
-                  default: 'serif',
-                }),
               }}
             >
               {title}
@@ -113,7 +108,8 @@ const BentoCard: React.FC<BentoCardProps> = ({
               numberOfLines={2}
               style={{
                 color: palette.textSecondary,
-                marginTop: 3,
+                fontFamily: FONT.medium,
+                marginTop: 4,
                 fontSize: 12.5,
                 lineHeight: 17.5,
               }}
@@ -624,16 +620,15 @@ const styles = StyleSheet.create({
   headerAppName: {
     color: '#FFFFFF',
     fontSize: 22,
-    fontWeight: '700',
-    letterSpacing: 0.1,
-    fontFamily: Platform.select({
-      web: 'Georgia, "Times New Roman", serif',
-      ios: 'Georgia',
-      android: 'serif',
-      default: 'serif',
-    }),
+    fontFamily: FONT.display,
+    letterSpacing: 0.2,
   },
-  headerSubtitle: { fontSize: 10.5, fontWeight: '700', letterSpacing: 1.2, marginTop: 1 },
+  headerSubtitle: {
+    fontSize: 10.5,
+    fontFamily: FONT.extraBold,
+    letterSpacing: 1.4,
+    marginTop: 2,
+  },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   glassIconBtn: {
     width: 36,
@@ -659,20 +654,14 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   welcomePrefix: {
-    color: 'rgba(255, 255, 255, 0.82)',
-    fontSize: 14.5,
-    fontWeight: '500',
+    color: 'rgba(255, 255, 255, 0.84)',
+    fontSize: 14,
+    fontFamily: FONT.medium,
   },
   welcomeName: {
     fontSize: 17,
-    fontWeight: '700',
+    fontFamily: FONT.display,
     letterSpacing: 0.2,
-    fontFamily: Platform.select({
-      web: 'Georgia, "Times New Roman", serif',
-      ios: 'Georgia',
-      android: 'serif',
-      default: 'serif',
-    }),
   },
   rolePill: {
     borderWidth: 1,
@@ -681,7 +670,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 4,
   },
-  rolePillText: { fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  rolePillText: { fontSize: 10, fontFamily: FONT.extraBold, letterSpacing: 1 },
   tealTrim: { height: 2, width: '100%', opacity: 0.9 },
   goldTrim: { height: 2.5, width: '100%' },
   body: { flex: 1 },
@@ -740,26 +729,21 @@ const styles = StyleSheet.create({
   heroBadgeText: {
     color: '#051626',
     fontSize: 10.5,
-    fontWeight: '800',
+    fontFamily: FONT.extraBold,
     letterSpacing: 0.8,
   },
   heroActionTitle: {
     color: '#FFFFFF',
-    fontSize: 22,
-    fontWeight: '700',
-    letterSpacing: 0.1,
-    fontFamily: Platform.select({
-      web: 'Georgia, "Times New Roman", serif',
-      ios: 'Georgia',
-      android: 'serif',
-      default: 'serif',
-    }),
+    fontSize: 22.5,
+    fontFamily: FONT.display,
+    letterSpacing: 0.2,
   },
   heroActionSub: {
-    color: 'rgba(255,255,255,0.82)',
+    color: 'rgba(255,255,255,0.88)',
     fontSize: 13,
+    fontFamily: FONT.medium,
     lineHeight: 19,
-    marginTop: 4,
+    marginTop: 5,
   },
   bentoRow: {
     flexDirection: 'row',

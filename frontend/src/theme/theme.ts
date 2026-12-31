@@ -1,4 +1,33 @@
-import { MD3DarkTheme, MD3LightTheme, type MD3Theme } from 'react-native-paper';
+import { configureFonts, MD3DarkTheme, MD3LightTheme, type MD3Theme } from 'react-native-paper';
+
+export const FONT = {
+  regular: 'PlusJakartaSans_400Regular',
+  medium: 'PlusJakartaSans_500Medium',
+  semiBold: 'PlusJakartaSans_600SemiBold',
+  bold: 'PlusJakartaSans_700Bold',
+  extraBold: 'PlusJakartaSans_800ExtraBold',
+  display: 'PlayfairDisplay_700Bold',
+} as const;
+
+const customFonts = configureFonts({
+  config: {
+    displayLarge: { fontFamily: FONT.display, fontSize: 36, lineHeight: 44, fontWeight: '700' },
+    displayMedium: { fontFamily: FONT.display, fontSize: 30, lineHeight: 38, fontWeight: '700' },
+    displaySmall: { fontFamily: FONT.display, fontSize: 26, lineHeight: 34, fontWeight: '700' },
+    headlineLarge: { fontFamily: FONT.extraBold, fontSize: 28, lineHeight: 36, letterSpacing: -0.4 },
+    headlineMedium: { fontFamily: FONT.extraBold, fontSize: 23, lineHeight: 30, letterSpacing: -0.3 },
+    headlineSmall: { fontFamily: FONT.bold, fontSize: 20, lineHeight: 28, letterSpacing: -0.2 },
+    titleLarge: { fontFamily: FONT.bold, fontSize: 18, lineHeight: 25, letterSpacing: -0.15 },
+    titleMedium: { fontFamily: FONT.bold, fontSize: 15.5, lineHeight: 22, letterSpacing: -0.1 },
+    titleSmall: { fontFamily: FONT.semiBold, fontSize: 13.5, lineHeight: 19, letterSpacing: 0.1 },
+    bodyLarge: { fontFamily: FONT.regular, fontSize: 15, lineHeight: 22 },
+    bodyMedium: { fontFamily: FONT.regular, fontSize: 14, lineHeight: 20 },
+    bodySmall: { fontFamily: FONT.regular, fontSize: 12.5, lineHeight: 18 },
+    labelLarge: { fontFamily: FONT.bold, fontSize: 13.5, lineHeight: 19, letterSpacing: 0.2 },
+    labelMedium: { fontFamily: FONT.semiBold, fontSize: 12, lineHeight: 16, letterSpacing: 0.3 },
+    labelSmall: { fontFamily: FONT.semiBold, fontSize: 11, lineHeight: 15, letterSpacing: 0.4 },
+  },
+});
 
 export interface AppPalette {
   primary: string;
@@ -93,19 +122,7 @@ export const paperLightTheme: MD3Theme = {
     outline: lightPalette.cardBorder,
     error: lightPalette.danger,
   },
-  fonts: {
-    ...MD3LightTheme.fonts,
-    headlineLarge: { ...MD3LightTheme.fonts.headlineLarge, fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },
-    headlineMedium: { ...MD3LightTheme.fonts.headlineMedium, fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
-    headlineSmall: { ...MD3LightTheme.fonts.headlineSmall, fontSize: 21, fontWeight: '800', letterSpacing: -0.2 },
-    titleLarge: { ...MD3LightTheme.fonts.titleLarge, fontSize: 18.5, fontWeight: '800', letterSpacing: -0.2 },
-    titleMedium: { ...MD3LightTheme.fonts.titleMedium, fontSize: 15.5, fontWeight: '700', letterSpacing: -0.1 },
-    titleSmall: { ...MD3LightTheme.fonts.titleSmall, fontSize: 13.5, fontWeight: '700', letterSpacing: 0.1 },
-    bodyLarge: { ...MD3LightTheme.fonts.bodyLarge, fontSize: 15, lineHeight: 22 },
-    bodyMedium: { ...MD3LightTheme.fonts.bodyMedium, fontSize: 14, lineHeight: 20 },
-    bodySmall: { ...MD3LightTheme.fonts.bodySmall, fontSize: 12.5, lineHeight: 18 },
-    labelLarge: { ...MD3LightTheme.fonts.labelLarge, fontSize: 13.5, fontWeight: '700', letterSpacing: 0.2 },
-  },
+  fonts: customFonts,
 };
 
 export const paperDarkTheme: MD3Theme = {
@@ -126,17 +143,5 @@ export const paperDarkTheme: MD3Theme = {
     outline: darkPalette.cardBorder,
     error: darkPalette.danger,
   },
-  fonts: {
-    ...MD3DarkTheme.fonts,
-    headlineLarge: { ...MD3DarkTheme.fonts.headlineLarge, fontWeight: '800', letterSpacing: -0.5 },
-    headlineMedium: { ...MD3DarkTheme.fonts.headlineMedium, fontWeight: '800', letterSpacing: -0.4 },
-    headlineSmall: { ...MD3DarkTheme.fonts.headlineSmall, fontWeight: '700', letterSpacing: -0.2 },
-    titleLarge: { ...MD3DarkTheme.fonts.titleLarge, fontSize: 19, fontWeight: '700', letterSpacing: -0.2 },
-    titleMedium: { ...MD3DarkTheme.fonts.titleMedium, fontSize: 16, fontWeight: '700' },
-    titleSmall: { ...MD3DarkTheme.fonts.titleSmall, fontSize: 14, fontWeight: '700', letterSpacing: 0.1 },
-    bodyLarge: { ...MD3DarkTheme.fonts.bodyLarge, fontSize: 15.5, lineHeight: 22 },
-    bodyMedium: { ...MD3DarkTheme.fonts.bodyMedium, fontSize: 14.5, lineHeight: 21 },
-    bodySmall: { ...MD3DarkTheme.fonts.bodySmall, fontSize: 12.8, lineHeight: 18 },
-    labelLarge: { ...MD3DarkTheme.fonts.labelLarge, fontSize: 14, fontWeight: '700', letterSpacing: 0.2 },
-  },
+  fonts: customFonts,
 };

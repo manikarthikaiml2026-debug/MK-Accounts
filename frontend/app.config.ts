@@ -37,7 +37,7 @@ const config: ExpoConfig = {
     supportsTablet: true,
     bundleIdentifier: 'com.aparnaseafoods.accounts',
   },
-  plugins: ['expo-secure-store'],
+  plugins: ['expo-secure-store', 'expo-font'],
   extra: {
     appName: APP_NAME,
     businessName: 'APARNA SEA FOODS',
