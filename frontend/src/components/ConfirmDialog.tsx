@@ -60,10 +60,11 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             <TextInput
               mode="outlined"
               dense
-              label={`Type ${requireConfirmationText} to confirm`}
+              label="Enter security code"
               value={typedCode}
               onChangeText={setTypedCode}
               autoCapitalize="characters"
+              secureTextEntry
               style={{ marginTop: 12 }}
             />
           ) : null}
