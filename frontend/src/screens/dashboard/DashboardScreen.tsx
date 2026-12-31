@@ -202,7 +202,6 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
   }, [haloAnim, sheenAnim]);
 
   const logoScale = haloAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] });
-  const dotOpacity = haloAnim.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] });
   const sheenTranslate = sheenAnim.interpolate({ inputRange: [0, 1], outputRange: [-220, 520] });
 
   useFocusEffect(
@@ -482,26 +481,6 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => navigation.navigate('LogHistory')}
           />
         </View>
-
-        {/* Subtle Live Status Footer */}
-        <FadeSlideIn delay={310} offsetY={10}>
-          <View
-            style={[
-              styles.statusPill,
-              { backgroundColor: palette.surface, borderColor: palette.cardBorder },
-            ]}
-          >
-            <Animated.View
-              style={[
-                styles.statusDot,
-                { backgroundColor: palette.success, opacity: dotOpacity },
-              ]}
-            />
-            <Text style={{ fontSize: 11.5, color: palette.textSecondary, fontWeight: '600' }}>
-              Cloud Synced · {businessName} · GSTIN 37AQFPM9201L1ZK
-            </Text>
-          </View>
-        </FadeSlideIn>
       </ScrollView>
 
       <Portal>
