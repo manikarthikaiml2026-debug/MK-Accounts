@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -7,6 +7,9 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import * as FileSystem from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import { captureRef } from 'react-native-view-shot';
 import {
   ActivityIndicator,
   Button,
@@ -26,6 +29,7 @@ import { getApiErrorMessage } from '../../api/client';
 import { AnimatedLoader } from '../../components/AnimatedLoader';
 import { BillStepper } from '../../components/BillStepper';
 import { ErrorBanner } from '../../components/ErrorBanner';
+import { TupleShareCard, type TupleShareData } from '../../components/TupleShareCard';
 import { useSettings } from '../../context/SettingsContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import type { RootStackParamList } from '../../navigation/types';
@@ -39,6 +43,7 @@ import {
   toDMYDateInput,
 } from '../../utils/format';
 import { offlineQueue } from '../../utils/offlineQueue';
+import { preloadPdfLogo, shareTupleOnWhatsApp } from '../../utils/pdfTemplate';
 import { customerCache } from '../../utils/storage';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BillEntry'>;
@@ -72,8 +77,10 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [sharingTuple, setSharingTuple] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [snackMsg, setSnackMsg] = useState('');
+  const tupleCardRef = useRef<View | null>(null);
 
   const [customers, setCustomers] = useState<CustomerRecord[]>(() => customerCache.getSync());
   const [customersLoading, setCustomersLoading] = useState(false);
@@ -164,6 +171,7 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
   }, [existingBillId]);
 
   useEffect(() => {
+    preloadPdfLogo();
     void loadData();
   }, [loadData]);
 
@@ -188,6 +196,91 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
 
   const totalBoxes = rows.reduce((s, r) => s + (Number(r.boxes) || 0), 0);
   const totalWeight = rows.reduce((s, r) => s + (Number(r.totalWeight) || 0), 0);
+
+  const addNamedRow = (particularsLabel: string) => {
+    setRows((prev) => {
+      const emptyIdx = prev.findIndex((r) => r.particulars.trim() === '');
+      if (emptyIdx >= 0) {
+        return prev.map((r, i) => (i === emptyIdx ? { ...r, particulars: particularsLabel } : r));
+      }
+      return [...prev, { ...emptyRow(), particulars: particularsLabel }];
+    });
+  };
+
+  const tuplePreviewData: TupleShareData = {
+    businessName: settings?.businessName || 'APARNA SEA FOODS',
+    gstin: settings?.gstin || '37AQFPM9201L1ZK',
+    contactPhone: settings?.contactPhone || '',
+    billNumber: billNumber.trim() || '-',
+    billDate: billDate.trim(),
+    customerName: selectedCustomer?.name || 'Customer',
+    vehicleNumber: vehicleNumber.trim().toUpperCase() || '-',
+    driverName: driverName.trim() || undefined,
+    driverMobile: driverMobile.trim() || undefined,
+    remarks: remarks.trim() || undefined,
+    items: rows
+      .filter((r) => r.particulars.trim().length > 0)
+      .map((r, idx) => ({
+        serialNumber: idx + 1,
+        particulars: r.particulars.trim(),
+        count: r.count.trim() || undefined,
+        boxes: Number(r.boxes) || 0,
+        boxWeight: r.boxWeight.trim() !== '' ? Number(r.boxWeight) : undefined,
+        totalWeight: Number(r.totalWeight) || 0,
+      })),
+    totalBoxes,
+    totalGrossWeight: totalWeight,
+  };
+
+  const handleShareTuple = async () => {
+    setErrorMsg('');
+    const validRows = rows.filter((r) => r.particulars.trim().length > 0);
+    if (validRows.length === 0) {
+      setErrorMsg('Add at least one particulars row before sharing the tuple.');
+      return;
+    }
+    setSharingTuple(true);
+    try {
+      if (Platform.OS !== 'web') {
+        if (!tupleCardRef.current) {
+          throw new Error('Tuple card is still loading. Please try again.');
+        }
+        const tmpUri = await captureRef(tupleCardRef, {
+          format: 'png',
+          quality: 1,
+          result: 'tmpfile',
+          width: 1260,
+        });
+        const safeNum = (billNumber.trim() || 'tuple').replace(/[^a-zA-Z0-9-_]/g, '_');
+        const destUri = `${FileSystem.cacheDirectory}AparnaSeaFoods_Tuple_${safeNum}.png`;
+        try {
+          await FileSystem.deleteAsync(destUri, { idempotent: true });
+          await FileSystem.copyAsync({ from: tmpUri, to: destUri });
+        } catch {
+          // Fall back to tmpUri
+        }
+        const shareUri = (await FileSystem.getInfoAsync(destUri)).exists ? destUri : tmpUri;
+        const canShare = await Sharing.isAvailableAsync();
+        if (!canShare) {
+          throw new Error('Sharing is not available on this device.');
+        }
+        await Sharing.shareAsync(shareUri, {
+          mimeType: 'image/png',
+          dialogTitle: `Share Tuple #${billNumber || ''} on WhatsApp`,
+          UTI: 'public.png',
+        });
+      } else {
+        const res = await shareTupleOnWhatsApp(tuplePreviewData);
+        if (res === 'downloaded') {
+          setSnackMsg('Tuple card downloaded! Attach it in WhatsApp to send.');
+        }
+      }
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err));
+    } finally {
+      setSharingTuple(false);
+    }
+  };
 
   const handleQuickAddCustomer = async () => {
     if (!newCustomerName.trim()) {
@@ -465,14 +558,25 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
             <Text variant="titleMedium" style={[styles.sectionTitle, { color: palette.primary, marginBottom: 0 }]}>
               B. Particulars
             </Text>
-            <Button
-              mode="text"
-              icon="plus"
-              compact
-              onPress={() => setRows((prev) => [...prev, emptyRow()])}
-            >
-              Add Row
-            </Button>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Button
+                mode="contained-tonal"
+                icon="plus"
+                compact
+                style={{ marginRight: 6 }}
+                onPress={() => addNamedRow('Meat')}
+              >
+                Add Meat
+              </Button>
+              <Button
+                mode="text"
+                icon="plus"
+                compact
+                onPress={() => setRows((prev) => [...prev, emptyRow()])}
+              >
+                Add Row
+              </Button>
+            </View>
           </View>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 8 }}>
@@ -688,8 +792,28 @@ export const BillEntryScreen: React.FC<Props> = ({ route, navigation }) => {
           >
             Save & Continue to Calculation
           </Button>
+          <Button
+            mode="contained"
+            icon="whatsapp"
+            buttonColor="#16A34A"
+            textColor="#FFFFFF"
+            loading={sharingTuple}
+            disabled={saving || sharingTuple}
+            onPress={() => void handleShareTuple()}
+            style={{ marginTop: 10, borderRadius: 12 }}
+            contentStyle={{ paddingVertical: 5 }}
+          >
+            Share Tuple on WhatsApp
+          </Button>
         </View>
       </ScrollView>
+
+      {/* Off-screen Tuple Card (Particulars Only) for native Android/iOS PNG sharing */}
+      {Platform.OS !== 'web' ? (
+        <View style={{ position: 'absolute', left: -10000, top: 0, opacity: 1 }} pointerEvents="none">
+          <TupleShareCard ref={tupleCardRef} data={tuplePreviewData} />
+        </View>
+      ) : null}
 
       {/* Redesigned Royal Customer Selector & New Customer Modal */}
       <Portal>

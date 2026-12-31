@@ -21,9 +21,9 @@ function expenseSigned(paise: number, t: ExpenseTreatment): string {
 }
 
 /**
- * Compact, crisp visual statement card (380pt wide -> captured at 1080px PNG).
- * Matches the clean, screen-fitting first design so the entire bill is readable
- * at a glance on WhatsApp without zooming or excessive height.
+ * High-clarity, compact visual statement card (420pt -> captured at 1440px wide PNG).
+ * Maintains the exact compact calculation structure with larger, sharper typography
+ * and clean contrast so every number stays crystal clear on WhatsApp.
  */
 export const TransactionShareCard = React.forwardRef<View, Props>(({ data }, ref) => {
   const { bill, items, calculation, expenses, accountSummary, business } = data;
@@ -50,9 +50,12 @@ export const TransactionShareCard = React.forwardRef<View, Props>(({ data }, ref
           <View style={styles.logoCircle}>
             <Image source={APP_LOGO} style={styles.logoImg} resizeMode="cover" fadeDuration={0} />
           </View>
-          <Text style={styles.brandName} numberOfLines={1}>
-            {business.businessName.toUpperCase()}
-          </Text>
+          <View>
+            <Text style={styles.brandName} numberOfLines={1}>
+              {business.businessName.toUpperCase()}
+            </Text>
+            <Text style={styles.brandSub}>BILL OF SUPPLY • ACCOUNT STATEMENT</Text>
+          </View>
         </View>
       </View>
       <View style={styles.goldLine} />
@@ -60,17 +63,19 @@ export const TransactionShareCard = React.forwardRef<View, Props>(({ data }, ref
       <View style={styles.body}>
         {/* BILL DETAILS */}
         <SectionHeader title="BILL DETAILS" />
-        <View style={styles.detailRow}>
-          <Text style={styles.detailBold}>Bill #{bill.billNumber}</Text>
-          <Text style={styles.detailBold}>{formatDisplayDate(bill.billDate)}</Text>
-        </View>
-        <View style={[styles.detailRow, { marginBottom: 4 }]}>
-          <Text style={styles.detailSub} numberOfLines={1}>
-            To: {bill.customerNameSnapshot}
-          </Text>
-          <Text style={styles.detailSub} numberOfLines={1}>
-            Vehicle: {bill.vehicleNumber}
-          </Text>
+        <View style={styles.detailBox}>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailBold}>Bill #{bill.billNumber}</Text>
+            <Text style={styles.detailBold}>{formatDisplayDate(bill.billDate)}</Text>
+          </View>
+          <View style={[styles.detailRow, { marginTop: 2 }]}>
+            <Text style={styles.detailSub} numberOfLines={1}>
+              To: {bill.customerNameSnapshot}
+            </Text>
+            <Text style={styles.detailSub} numberOfLines={1}>
+              Vehicle: {bill.vehicleNumber}
+            </Text>
+          </View>
         </View>
 
         {/* PARTICULARS */}
@@ -81,9 +86,10 @@ export const TransactionShareCard = React.forwardRef<View, Props>(({ data }, ref
           </View>
         ) : (
           items.map((it, i) => (
-            <View key={it._id || i} style={styles.line}>
+            <View key={it._id || i} style={[styles.line, i % 2 === 1 && styles.lineAlt]}>
               <Text style={styles.lineLeft} numberOfLines={1}>
-                {it.serialNumber}. {it.particulars} ({it.boxes} boxes)
+                {it.serialNumber}. {it.particulars}
+                {it.boxes > 0 ? ` (${it.boxes} bx)` : ''}
               </Text>
               <Text style={styles.lineRight}>{it.totalWeight.toFixed(1)} kg</Text>
             </View>
@@ -102,10 +108,11 @@ export const TransactionShareCard = React.forwardRef<View, Props>(({ data }, ref
           </View>
         ) : (
           calcRows.map((r, i) => (
-            <View key={r._id || i} style={styles.line}>
-              <Text style={styles.lineLeft} numberOfLines={1}>
-                {r.particulars} ({r.grossWeight.toFixed(1)} − {r.deductionPercent}% ={' '}
-                {r.netWeight.toFixed(1)} kg × {formatINR(r.ratePaise)})
+            <View key={r._id || i} style={[styles.line, i % 2 === 1 && styles.lineAlt]}>
+              <Text style={styles.lineLeft} numberOfLines={2}>
+                <Text style={styles.itemTitle}>{r.particulars}</Text>
+                {' '}({r.grossWeight.toFixed(1)} − {r.deductionPercent}% = {r.netWeight.toFixed(1)} kg ×{' '}
+                {formatINR(r.ratePaise)})
               </Text>
               <Text style={styles.lineRight}>{formatINR(r.amountPaise)}</Text>
             </View>
@@ -127,7 +134,7 @@ export const TransactionShareCard = React.forwardRef<View, Props>(({ data }, ref
             const detail =
               e.quantity && e.ratePaise ? ` (${e.quantity} × ${formatINR(e.ratePaise)})` : '';
             return (
-              <View key={e._id || i} style={styles.line}>
+              <View key={e._id || i} style={[styles.line, i % 2 === 1 && styles.lineAlt]}>
                 <Text style={styles.lineLeft} numberOfLines={1}>
                   {e.name}
                   {detail}
@@ -166,14 +173,16 @@ export const TransactionShareCard = React.forwardRef<View, Props>(({ data }, ref
               <Text style={styles.lineRight}>{formatINR(subtotalBeforeCutting)}</Text>
             </View>
             <View style={styles.line}>
-              <Text style={[styles.lineLeft, { color: '#B45309' }]}>Less: Farmer Cutting</Text>
+              <Text style={[styles.lineLeft, { color: '#B45309', fontWeight: '700' }]}>
+                Less: Farmer Cutting
+              </Text>
               <Text style={[styles.lineRight, { color: '#B45309' }]}>
                 −{formatINR(farmerCuttingPaise)}
               </Text>
             </View>
           </>
         ) : null}
-        <View style={styles.line}>
+        <View style={[styles.line, styles.highlightBand]}>
           <Text style={styles.lineBold}>Today's Total Amount</Text>
           <Text style={styles.lineBoldRight}>{formatINR(todayAmt)}</Text>
         </View>
@@ -193,7 +202,7 @@ export const TransactionShareCard = React.forwardRef<View, Props>(({ data }, ref
             −{formatINR(accountSummary.paymentsReceivedPaise)}
           </Text>
         </View>
-        <View style={styles.line}>
+        <View style={[styles.line, styles.highlightBand]}>
           <Text style={[styles.lineBold, { color: '#0A2540' }]}>Remaining Balance</Text>
           <Text style={[styles.lineBoldRight, { color: '#0A2540' }]}>
             {formatINR(remainingBalance)}
@@ -229,25 +238,25 @@ const SectionHeader: React.FC<{ title: string }> = ({ title }) => (
 
 const styles = StyleSheet.create({
   card: {
-    width: 380,
+    width: 420,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#D6DEE8',
+    borderColor: '#CBD5E1',
   },
   header: {
     backgroundColor: '#0A2540',
-    paddingHorizontal: 14,
-    paddingTop: 9,
-    paddingBottom: 11,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 12,
   },
   topMeta: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 7,
   },
   metaTxt: {
     color: '#E5C97B',
-    fontSize: 8.5,
+    fontSize: 9.5,
     fontWeight: '700',
   },
   brandRow: {
@@ -256,14 +265,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logoCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 1.2,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1.4,
     borderColor: '#C59B3B',
     overflow: 'hidden',
     backgroundColor: '#171717',
-    marginRight: 8,
+    marginRight: 10,
   },
   logoImg: {
     width: '100%',
@@ -271,101 +280,124 @@ const styles = StyleSheet.create({
   },
   brandName: {
     color: '#FFFFFF',
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: '800',
     letterSpacing: 0.7,
+  },
+  brandSub: {
+    color: '#E5C97B',
+    fontSize: 8.5,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    marginTop: 1,
   },
   goldLine: {
     height: 2.5,
     backgroundColor: '#C59B3B',
   },
   body: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingTop: 8,
-    paddingBottom: 10,
+    paddingBottom: 12,
   },
   secHdr: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F3F6FA',
-    paddingVertical: 3.5,
+    backgroundColor: '#F1F5F9',
+    paddingVertical: 4.5,
     paddingRight: 8,
-    marginTop: 7,
+    marginTop: 8,
     marginBottom: 3,
   },
   secBar: {
-    width: 3,
-    height: 11,
+    width: 3.5,
+    height: 12,
     backgroundColor: '#0A2540',
-    marginRight: 6,
+    marginRight: 7,
   },
   secTxt: {
     color: '#0A2540',
-    fontSize: 8.8,
+    fontSize: 9.8,
     fontWeight: '800',
-    letterSpacing: 0.4,
+    letterSpacing: 0.5,
+  },
+  detailBox: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 0.8,
+    borderColor: '#CBD5E1',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    marginBottom: 2,
   },
   detailRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: 4,
-    paddingVertical: 2,
   },
   detailBold: {
-    color: '#0F172A',
-    fontSize: 10,
+    color: '#0A192F',
+    fontSize: 11.5,
     fontWeight: '800',
   },
   detailSub: {
-    color: '#334155',
-    fontSize: 9.5,
-    fontWeight: '600',
+    color: '#1E293B',
+    fontSize: 10.5,
+    fontWeight: '700',
     maxWidth: '52%',
   },
   line: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 4,
-    paddingVertical: 3.5,
-    borderBottomWidth: 0.6,
-    borderBottomColor: '#E5EBF2',
+    paddingHorizontal: 6,
+    paddingVertical: 4.5,
+    borderBottomWidth: 0.7,
+    borderBottomColor: '#E2E8F0',
+  },
+  lineAlt: {
+    backgroundColor: '#F8FAFC',
+  },
+  highlightBand: {
+    backgroundColor: '#F1F5F9',
+  },
+  itemTitle: {
+    fontWeight: '800',
+    color: '#0A192F',
   },
   lineLeft: {
     flex: 1,
     color: '#1E293B',
-    fontSize: 9.2,
-    fontWeight: '500',
-    paddingRight: 8,
+    fontSize: 10.5,
+    fontWeight: '600',
+    paddingRight: 10,
   },
   lineRight: {
-    color: '#0F172A',
-    fontSize: 9.5,
-    fontWeight: '700',
+    color: '#0A192F',
+    fontSize: 11,
+    fontWeight: '800',
   },
   lineBold: {
     flex: 1,
-    color: '#0F172A',
-    fontSize: 9.6,
+    color: '#0A192F',
+    fontSize: 11,
     fontWeight: '800',
   },
   lineBoldRight: {
-    color: '#0F172A',
-    fontSize: 10,
+    color: '#0A192F',
+    fontSize: 11.5,
     fontWeight: '800',
   },
   muted: {
     color: '#64748B',
-    fontSize: 9,
+    fontSize: 10,
   },
   subtotal: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     backgroundColor: '#EEF4FA',
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    borderTopWidth: 0.8,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderTopWidth: 1,
     borderTopColor: '#94A3B8',
     marginTop: 1,
   },
@@ -374,15 +406,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     backgroundColor: '#EEF4FA',
-    paddingHorizontal: 6,
-    paddingVertical: 4.5,
-    borderTopWidth: 0.8,
-    borderBottomWidth: 0.8,
+    paddingHorizontal: 8,
+    paddingVertical: 5.5,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
     borderColor: '#94A3B8',
   },
   subtotalTxt: {
     color: '#0A2540',
-    fontSize: 9.5,
+    fontSize: 11,
     fontWeight: '800',
   },
   grandBar: {
@@ -390,25 +422,28 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     backgroundColor: '#0A2540',
-    paddingHorizontal: 8,
-    paddingVertical: 7,
-    marginTop: 2,
+    borderTopWidth: 1.5,
+    borderBottomWidth: 1.5,
+    borderColor: '#C59B3B',
+    paddingHorizontal: 9,
+    paddingVertical: 8.5,
+    marginTop: 3,
   },
   grandTxt: {
     color: '#FFFFFF',
-    fontSize: 9.8,
+    fontSize: 10.8,
     fontWeight: '800',
     letterSpacing: 0.3,
   },
   grandVal: {
     color: '#F5E2AC',
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: '800',
   },
   footer: {
     marginTop: 8,
     textAlign: 'center',
-    fontSize: 7.5,
+    fontSize: 8.5,
     color: '#64748B',
   },
 });

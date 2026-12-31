@@ -17,6 +17,7 @@ import { billsApi } from '../../api/billsApi';
 import { reportsApi } from '../../api/reportsApi';
 import { getApiErrorMessage } from '../../api/client';
 import { AnimatedLoader } from '../../components/AnimatedLoader';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -42,6 +43,8 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
   const [resetVisible, setResetVisible] = useState(false);
   const [resetConfirmText, setResetConfirmText] = useState('');
   const [resetting, setResetting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<BillRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async (q = '', pFilter = '', isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -74,6 +77,23 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
       navigation.navigate('BillEntry', { billId: dup.bill._id });
     } catch (err) {
       setErrorMsg(getApiErrorMessage(err));
+    }
+  };
+
+  const handleDeleteBill = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setErrorMsg('');
+    try {
+      await billsApi.deleteOrCancel(deleteTarget._id, 'Deleted from Bill History');
+      setBills((prev) => prev.filter((b) => b._id !== deleteTarget._id));
+      await customerCache.clear();
+      setSnackMsg(`Deleted Bill #${deleteTarget.billNumber} and updated customer balance.`);
+      setDeleteTarget(null);
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -197,12 +217,23 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
                 <Text variant="titleMedium" style={{ fontWeight: '800', color: palette.textPrimary }}>
                   {formatINR(b.finalTransactionAmountPaise)}
                 </Text>
-                <IconButton
-                  icon="content-copy"
-                  size={18}
-                  style={{ margin: 0 }}
-                  onPress={() => void handleDuplicate(b._id)}
-                />
+                <View style={styles.rowActions}>
+                  <IconButton
+                    icon="content-copy"
+                    size={18}
+                    style={{ margin: 0 }}
+                    onPress={() => void handleDuplicate(b._id)}
+                  />
+                  {isAdmin ? (
+                    <IconButton
+                      icon="delete-outline"
+                      iconColor={palette.danger}
+                      size={19}
+                      style={{ margin: 0 }}
+                      onPress={() => setDeleteTarget(b)}
+                    />
+                  ) : null}
+                </View>
               </View>
             </View>
           </Pressable>
@@ -256,6 +287,20 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
         </Dialog>
       </Portal>
 
+      <ConfirmDialog
+        visible={!!deleteTarget}
+        title={`Delete Bill #${deleteTarget?.billNumber ?? ''}?`}
+        message={
+          deleteTarget
+            ? `This will permanently delete Bill #${deleteTarget.billNumber} (${deleteTarget.customerNameSnapshot}) and update the customer's outstanding balance.`
+            : ''
+        }
+        confirmLabel={deleting ? 'Deleting...' : 'Delete Bill'}
+        destructive
+        onCancel={() => !deleting && setDeleteTarget(null)}
+        onConfirm={() => void handleDeleteBill()}
+      />
+
       <Snackbar visible={!!snackMsg} onDismiss={() => setSnackMsg('')} duration={2800}>
         {snackMsg}
       </Snackbar>
@@ -274,6 +319,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  rowActions: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
   chipsRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
   fab: { position: 'absolute', right: 18, bottom: 22 },
 });

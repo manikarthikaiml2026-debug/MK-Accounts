@@ -176,13 +176,13 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route }) => {
         <Text style={{ color: '#FFFFFF', fontSize: 30, fontWeight: '800', marginVertical: 4 }}>
           {formatINR(summary.closingBalancePaise)}
         </Text>
-        <Text style={{ color: 'rgba(255,255,255,0.82)', fontSize: 12 }}>
-          Current Balance
+        <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: '700' }}>
+          Outstanding Balance
         </Text>
 
         <View style={styles.heroStats}>
           <View>
-            <Text style={styles.heroStatLbl}>Bills</Text>
+            <Text style={styles.heroStatLbl}>Total Billed</Text>
             <Text style={styles.heroStatVal}>{formatINR(summary.totalBilledPaise)}</Text>
           </View>
           <View>
@@ -190,7 +190,7 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route }) => {
             <Text style={styles.heroStatVal}>{formatINR(summary.totalInterestAdjustmentsPaise)}</Text>
           </View>
           <View>
-            <Text style={styles.heroStatLbl}>Paid</Text>
+            <Text style={styles.heroStatLbl}>Total Paid</Text>
             <Text style={styles.heroStatVal}>{formatINR(summary.totalPaymentsPaise)}</Text>
           </View>
         </View>
@@ -203,7 +203,7 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route }) => {
           onPress={() => setPayVisible(true)}
           style={{ width: '48.5%', borderRadius: 12 }}
         >
-          Add Payment
+          Payment Received
         </Button>
         <Button
           mode="outlined"
@@ -215,12 +215,25 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route }) => {
         </Button>
       </View>
 
+      <Text variant="bodySmall" style={{ color: palette.textSecondary, marginBottom: 12 }}>
+        Use Payment Received to record amounts paid directly without a vehicle or bill — it automatically reduces the Outstanding Balance.
+      </Text>
+
       <Text variant="titleMedium" style={[styles.sectionTitle, { color: palette.textPrimary }]}>
-        History ({entries.length})
+        Transaction History ({entries.length})
       </Text>
 
       {entries.map((e) => {
         const isDebit = e.debitPaise > 0;
+        const billObj = e.billId;
+        const payObj = e.paymentId;
+        const detailTitle = billObj
+          ? `Bill #${billObj.billNumber}${billObj.vehicleNumber ? ` · ${billObj.vehicleNumber}` : ''}`
+          : e.description;
+        const subMethod = payObj
+          ? `${payObj.method.replace('_', ' ').toUpperCase()}${payObj.referenceNumber ? ` · ${payObj.referenceNumber}` : ''}`
+          : e.reason || '';
+
         return (
           <View
             key={e._id}
@@ -234,16 +247,16 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route }) => {
                 <Chip compact style={{ marginRight: 6, backgroundColor: palette.surfaceVariant }}>
                   {e.entryType.toUpperCase()}
                 </Chip>
-                <Text variant="bodySmall" style={{ color: palette.textSecondary }}>
+                <Text variant="bodySmall" style={{ color: palette.textSecondary, fontWeight: '600' }}>
                   {formatDisplayDate(e.entryDate)}
                 </Text>
               </View>
-              <Text variant="bodyMedium" style={{ fontWeight: '600', color: palette.textPrimary, marginTop: 4 }}>
-                {e.description}
+              <Text variant="bodyMedium" style={{ fontWeight: '700', color: palette.textPrimary, marginTop: 4 }}>
+                {detailTitle}
               </Text>
-              {e.reason ? (
+              {subMethod ? (
                 <Text variant="bodySmall" style={{ color: palette.textSecondary }}>
-                  {e.reason}
+                  {subMethod}
                 </Text>
               ) : null}
             </View>
@@ -257,8 +270,8 @@ export const CustomerLedgerScreen: React.FC<Props> = ({ route }) => {
               >
                 {isDebit ? `+${formatINR(e.debitPaise)}` : `−${formatINR(e.creditPaise)}`}
               </Text>
-              <Text variant="bodySmall" style={{ color: palette.textSecondary, marginTop: 2 }}>
-                Bal: {formatINR(e.balanceAfterPaise)}
+              <Text variant="bodySmall" style={{ color: palette.textSecondary, fontWeight: '700', marginTop: 2 }}>
+                Outstanding: {formatINR(e.balanceAfterPaise)}
               </Text>
             </View>
           </View>

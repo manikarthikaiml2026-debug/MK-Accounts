@@ -16,8 +16,10 @@ import { billsApi } from '../../api/billsApi';
 import { getApiErrorMessage } from '../../api/client';
 import { AnimatedLoader } from '../../components/AnimatedLoader';
 import { BillStepper } from '../../components/BillStepper';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { TransactionShareCard } from '../../components/TransactionShareCard';
+import { TupleShareCard, type TupleShareData } from '../../components/TupleShareCard';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme } from '../../context/ThemeContext';
 import type { RootStackParamList } from '../../navigation/types';
@@ -29,7 +31,9 @@ import {
   preloadPdfLogo,
   shareScreenshotOnWhatsApp,
   shareTransactionPdf,
+  shareTupleOnWhatsApp,
 } from '../../utils/pdfTemplate';
+import { customerCache } from '../../utils/storage';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BillSummary'>;
 
@@ -44,7 +48,10 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [snackMsg, setSnackMsg] = useState('');
+  const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const shareCardRef = useRef<View | null>(null);
+  const tupleCardRef = useRef<View | null>(null);
 
   const load = useCallback(async () => {
     const cached = billSessionCache.get(billId);
@@ -125,7 +132,22 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
     }
   };
 
-  const handlePdfAction = async (action: 'download' | 'share' | 'whatsapp') => {
+  const handleDeleteBill = async () => {
+    setDeleting(true);
+    setErrorMsg('');
+    try {
+      await billsApi.deleteOrCancel(billId, 'Deleted from Bill Summary');
+      await customerCache.clear();
+      setDeleteDialogVisible(false);
+      navigation.navigate('BillHistory');
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handlePdfAction = async (action: 'download' | 'share' | 'whatsapp' | 'tuple') => {
     if (!data) return;
     setBusy(true);
     setErrorMsg('');
@@ -138,17 +160,67 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
         if (result === 'downloaded') {
           setSnackMsg(`Bill #${data.bill.billNumber} PDF downloaded! Attach it in WhatsApp to send.`);
         }
+      } else if (action === 'tuple') {
+        const tuplePayload: TupleShareData = {
+          businessName: data.business.businessName,
+          gstin: data.business.gstin,
+          contactPhone: data.business.contactPhone,
+          billNumber: data.bill.billNumber,
+          billDate: data.bill.billDate,
+          customerName: data.bill.customerNameSnapshot,
+          vehicleNumber: data.bill.vehicleNumber,
+          driverName: data.bill.driverName,
+          driverMobile: data.bill.driverMobile,
+          remarks: data.bill.remarks,
+          items: data.items,
+          totalBoxes: data.bill.totalBoxes,
+          totalGrossWeight: data.bill.totalGrossWeight,
+        };
+        if (Platform.OS !== 'web') {
+          if (!tupleCardRef.current) {
+            throw new Error('Tuple card is still loading. Please try again.');
+          }
+          const tmpUri = await captureRef(tupleCardRef, {
+            format: 'png',
+            quality: 1,
+            result: 'tmpfile',
+            width: 1260,
+          });
+          const safeNum = data.bill.billNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
+          const destUri = `${FileSystem.cacheDirectory}AparnaSeaFoods_Tuple_${safeNum}.png`;
+          try {
+            await FileSystem.deleteAsync(destUri, { idempotent: true });
+            await FileSystem.copyAsync({ from: tmpUri, to: destUri });
+          } catch {
+            // Fall back to tmpUri
+          }
+          const shareUri = (await FileSystem.getInfoAsync(destUri)).exists ? destUri : tmpUri;
+          const canShare = await Sharing.isAvailableAsync();
+          if (!canShare) {
+            throw new Error('Sharing is not available on this device.');
+          }
+          await Sharing.shareAsync(shareUri, {
+            mimeType: 'image/png',
+            dialogTitle: `Share Tuple #${data.bill.billNumber} on WhatsApp`,
+            UTI: 'public.png',
+          });
+        } else {
+          const result = await shareTupleOnWhatsApp(tuplePayload);
+          if (result === 'downloaded') {
+            setSnackMsg('Tuple card downloaded! Attach it in WhatsApp to send.');
+          }
+        }
       } else {
         if (Platform.OS !== 'web') {
           if (!shareCardRef.current) {
             throw new Error('Card preview is still loading. Please try again.');
           }
-          // Capture crisp compact PNG card (fits cleanly on one phone screen in WhatsApp)
+          // Capture crisp 3.4x high-clarity PNG card
           const tmpUri = await captureRef(shareCardRef, {
             format: 'png',
             quality: 1,
             result: 'tmpfile',
-            width: 1080,
+            width: 1440,
           });
           const safeNum = data.bill.billNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
           const destUri = `${FileSystem.cacheDirectory}AparnaSeaFoods_Card_${safeNum}.png`;
@@ -469,6 +541,16 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
             Share Screenshot on WhatsApp
           </Button>
 
+          <Button
+            mode="outlined"
+            icon="table-large"
+            disabled={busy}
+            onPress={() => void handlePdfAction('tuple')}
+            style={[styles.fullBtn, { marginTop: 10 }]}
+          >
+            Share Tuple Only (Particulars)
+          </Button>
+
           <View style={[styles.rowBetween, { marginTop: 10 }]}>
             <Button
               mode="contained-tonal"
@@ -500,14 +582,25 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
               Duplicate Bill
             </Button>
             {isAdmin ? (
-              <Button
-                mode="text"
-                icon={bill.isLocked ? 'lock-open-outline' : 'lock-outline'}
-                disabled={busy}
-                onPress={() => void handleToggleLock()}
-              >
-                {bill.isLocked ? 'Unlock Bill' : 'Lock Bill'}
-              </Button>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Button
+                  mode="text"
+                  icon={bill.isLocked ? 'lock-open-outline' : 'lock-outline'}
+                  disabled={busy}
+                  onPress={() => void handleToggleLock()}
+                >
+                  {bill.isLocked ? 'Unlock' : 'Lock'}
+                </Button>
+                <Button
+                  mode="text"
+                  icon="delete-outline"
+                  textColor={palette.danger}
+                  disabled={busy}
+                  onPress={() => setDeleteDialogVisible(true)}
+                >
+                  Delete
+                </Button>
+              </View>
             ) : null}
           </View>
         </View>
@@ -529,14 +622,42 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
         ) : null}
       </ScrollView>
 
+      <ConfirmDialog
+        visible={deleteDialogVisible}
+        title={`Delete Bill #${bill.billNumber}?`}
+        message={`This will permanently delete Bill #${bill.billNumber} (${bill.customerNameSnapshot}) and update the customer's outstanding balance.`}
+        confirmLabel={deleting ? 'Deleting...' : 'Delete Bill'}
+        destructive
+        onCancel={() => !deleting && setDeleteDialogVisible(false)}
+        onConfirm={() => void handleDeleteBill()}
+      />
+
       <Snackbar visible={!!snackMsg} onDismiss={() => setSnackMsg('')} duration={2800}>
         {snackMsg}
       </Snackbar>
 
-      {/* Off-screen visual statement card for high-res PNG capture on native Android/iOS */}
+      {/* Off-screen visual cards for high-res PNG capture on native Android/iOS */}
       {Platform.OS !== 'web' ? (
         <View style={styles.offscreenCardWrap} pointerEvents="none">
           <TransactionShareCard ref={shareCardRef} data={data} />
+          <TupleShareCard
+            ref={tupleCardRef}
+            data={{
+              businessName: business.businessName,
+              gstin: business.gstin,
+              contactPhone: business.contactPhone,
+              billNumber: bill.billNumber,
+              billDate: bill.billDate,
+              customerName: bill.customerNameSnapshot,
+              vehicleNumber: bill.vehicleNumber,
+              driverName: bill.driverName,
+              driverMobile: bill.driverMobile,
+              remarks: bill.remarks,
+              items,
+              totalBoxes: bill.totalBoxes,
+              totalGrossWeight: bill.totalGrossWeight,
+            }}
+          />
         </View>
       ) : null}
     </View>

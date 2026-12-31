@@ -280,6 +280,18 @@ async function runFullFlowTest() {
     const searchRes = await req(baseUrl, 'GET', '/bills?search=KA30B1111', undefined, token);
     assert.ok(searchRes.json.data.items.length >= 1);
 
+    // 7b. Single Bill Delete removes bill and rebuilds customer balance accurately
+    const delB2 = await req(baseUrl, 'DELETE', `/bills/${b2Id}`, undefined, token);
+    assert.equal(delB2.status, 200);
+    assert.equal(delB2.json.data.deleted, true);
+    const b2Gone = await req(baseUrl, 'GET', `/bills/${b2Id}`, undefined, token);
+    assert.equal(b2Gone.status, 404);
+    const mkAfterDeleteB2 = await req(baseUrl, 'GET', `/customers/${mkId}/ledger`, undefined, token);
+    assert.equal(
+      mkAfterDeleteB2.json.data.summary.closingBalancePaise,
+      expectedMkClosing1 - toPaise(25000)
+    );
+
     const resetRes = await req(baseUrl, 'POST', '/reports/reset-data', { confirmText: 'DELETE_ALL_DATA' }, token);
     assert.equal(resetRes.status, 200);
     const nextAfterReset = await req(baseUrl, 'GET', '/bills/next-number', undefined, token);

@@ -1,12 +1,14 @@
 import { Response, NextFunction } from 'express';
 import { Types } from 'mongoose';
 import {
+  AccountLedger,
   AuditLog,
   Bill,
   BillItem,
   Calculation,
   Customer,
   Expense,
+  Payment,
   type IExpense,
 } from '../models';
 import type { AuthRequest } from '../middleware/auth';
@@ -22,7 +24,7 @@ import { getOrCreateSettings } from '../services/settingsService';
 import { bumpBillSequenceIfNeeded, peekNextBillNumber } from '../services/billNumberService';
 import {
   getCustomerBalanceBeforeBill,
-  removeBillLedgerEntry,
+  rebuildCustomerLedger,
   runWithOptionalTransaction,
   syncBillPaymentStatus,
   upsertBillLedgerEntry,
@@ -907,39 +909,35 @@ export async function duplicateBill(req: AuthRequest, res: Response, next: NextF
 }
 
 /**
- * DELETE /api/bills/:id (Admin only) — Soft-cancels finalized bills or deletes drafts safely
+ * DELETE /api/bills/:id (Admin only) — Permanently deletes a single bill, its items,
+ * calculations, expenses, bill-linked payments & ledger entries, and rebuilds the customer's balance.
  */
 export async function deleteOrCancelBill(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
   try {
     const bill = await Bill.findById(req.params.id);
     if (!bill) throw new AppError('Bill not found.', 404, 'BILL_NOT_FOUND');
 
-    const reason = typeof req.body?.reason === 'string' ? req.body.reason : 'Cancelled by admin';
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason : 'Deleted by admin';
+    const customerId = bill.customerId;
+    const beforeSnapshot = {
+      billNumber: bill.billNumber,
+      customerName: bill.customerNameSnapshot,
+      finalTransactionAmountPaise: bill.finalTransactionAmountPaise,
+      status: bill.status,
+    };
 
-    if (bill.status === 'finalized') {
-      await removeBillLedgerEntry(bill._id, bill.customerId);
-      bill.status = 'cancelled';
-      bill.isLocked = true;
-      await bill.save();
-      await logAudit({
-        entityType: 'Bill',
-        entityId: bill._id.toString(),
-        action: 'delete',
-        actor: req.user,
-        reason,
-        afterSnapshot: { status: 'cancelled' },
-        ipAddress: req.ip,
-      });
-      res.json({ success: true, data: { cancelled: true } });
-      return;
-    }
+    await runWithOptionalTransaction(async (session) => {
+      await Promise.all([
+        AccountLedger.deleteMany({ billId: bill._id }).session(session ?? null),
+        Payment.deleteMany({ billId: bill._id }).session(session ?? null),
+        BillItem.deleteMany({ billId: bill._id }).session(session ?? null),
+        Calculation.deleteMany({ billId: bill._id }).session(session ?? null),
+        Expense.deleteMany({ billId: bill._id }).session(session ?? null),
+        Bill.deleteOne({ _id: bill._id }).session(session ?? null),
+      ]);
 
-    await Promise.all([
-      BillItem.deleteMany({ billId: bill._id }),
-      Calculation.deleteMany({ billId: bill._id }),
-      Expense.deleteMany({ billId: bill._id }),
-      Bill.deleteOne({ _id: bill._id }),
-    ]);
+      await rebuildCustomerLedger(customerId, session);
+    });
 
     await logAudit({
       entityType: 'Bill',
@@ -947,7 +945,7 @@ export async function deleteOrCancelBill(req: AuthRequest, res: Response, next: 
       action: 'delete',
       actor: req.user,
       reason,
-      beforeSnapshot: { billNumber: bill.billNumber },
+      beforeSnapshot,
       ipAddress: req.ip,
     });
 

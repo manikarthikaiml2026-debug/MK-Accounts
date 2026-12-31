@@ -2,6 +2,7 @@ import * as FileSystem from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Image as RNImage, Linking, Platform } from 'react-native';
+import type { TupleShareData } from '../components/TupleShareCard';
 import type { ExpenseTreatment, FullTransactionPayload, ReportSummaryResponse } from '../types/api';
 import { formatDisplayDate, formatINR } from './format';
 
@@ -1404,45 +1405,274 @@ export async function printTransactionPdf(data: FullTransactionPayload): Promise
   await Print.printAsync({ html });
 }
 
+async function shareOrDownloadWebPngBlob(
+  blob: Blob,
+  fileName: string,
+  title: string
+): Promise<'shared' | 'downloaded'> {
+  const file = new File([blob], fileName, { type: 'image/png' });
+  const nav = navigator as Navigator & {
+    canShare?: (d?: { files?: File[] }) => boolean;
+  };
+
+  if (typeof nav.share === 'function' && (!nav.canShare || nav.canShare({ files: [file] }))) {
+    try {
+      await nav.share({ files: [file], title });
+      return 'shared';
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return 'shared';
+    }
+  }
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  await Linking.openURL('https://web.whatsapp.com/');
+  return 'downloaded';
+}
+
 export async function shareScreenshotOnWhatsApp(
   data: FullTransactionPayload
-): Promise<'shared' | 'downloaded' | 'pdf_shared'> {
+): Promise<'shared' | 'downloaded'> {
   const safeNum = data.bill.billNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
   const fileName = `AparnaSeaFoods_Bill_${safeNum}.png`;
 
   if (Platform.OS === 'web' && typeof document !== 'undefined') {
     const blob = await renderTransactionScreenshotBlob(data);
-    const file = new File([blob], fileName, { type: 'image/png' });
-
-    const nav = navigator as Navigator & {
-      canShare?: (d?: { files?: File[] }) => boolean;
-    };
-
-    if (typeof nav.share === 'function' && (!nav.canShare || nav.canShare({ files: [file] }))) {
-      try {
-        await nav.share({
-          files: [file],
-          title: `${data.business.businessName} — Bill #${data.bill.billNumber}`,
-        });
-        return 'shared';
-      } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') return 'shared';
-      }
-    }
-
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-    await Linking.openURL('https://web.whatsapp.com/');
-    return 'downloaded';
+    return shareOrDownloadWebPngBlob(
+      blob,
+      fileName,
+      `${data.business.businessName} — Bill #${data.bill.billNumber}`
+    );
   }
 
   throw new Error('Use native card screenshot capture to share the visual card on WhatsApp.');
+}
+
+async function renderTupleCanvasBlob(data: TupleShareData): Promise<Blob> {
+  const width = 820;
+  const scale = 3;
+  const pad = 34;
+  const tableW = width - pad * 2;
+  const x0 = pad;
+  const xEnd = width - pad;
+  const rowH = 36;
+  const hasDriver = Boolean(data.driverName || data.driverMobile);
+  const detailH = hasDriver ? 156 : 104;
+  const displayDate = data.billDate.includes('/') ? data.billDate : formatDisplayDate(data.billDate);
+
+  const totalH =
+    126 +
+    24 +
+    detailH +
+    24 +
+    32 +
+    Math.max(1, data.items.length) * rowH +
+    38 +
+    (data.remarks ? 44 : 0) +
+    52;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width * scale;
+  canvas.height = totalH * scale;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Could not create tuple canvas.');
+  ctx.scale(scale, scale);
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, width, totalH);
+  ctx.strokeStyle = '#CBD5E1';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(1, 1, width - 2, totalH - 2);
+
+  ctx.fillStyle = '#0A2540';
+  ctx.fillRect(0, 0, width, 120);
+  ctx.fillStyle = '#C59B3B';
+  ctx.fillRect(0, 120, width, 4);
+
+  ctx.font = '700 12px Arial, sans-serif';
+  ctx.fillStyle = '#E5C97B';
+  ctx.textAlign = 'left';
+  ctx.fillText(`GSTIN: ${data.gstin || '37AQFPM9201L1ZK'}`, pad, 26);
+  ctx.textAlign = 'right';
+  ctx.fillText(
+    data.contactPhone ? `MOB: ${data.contactPhone}` : `BILL #${data.billNumber}`,
+    xEnd,
+    26
+  );
+
+  const logoImg = await loadCachedLogoImage();
+  const centerX = logoImg ? width / 2 + 24 : width / 2;
+  if (logoImg) {
+    const cx = pad + 40;
+    const cy = 74;
+    const r = 32;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(logoImg, cx - r, cy - r, r * 2, r * 2);
+    ctx.restore();
+    ctx.strokeStyle = '#C59B3B';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 28px Arial, sans-serif';
+  ctx.fillText(data.businessName.toUpperCase(), centerX, 76);
+  ctx.font = '700 11.5px Arial, sans-serif';
+  ctx.fillStyle = '#E5C97B';
+  ctx.fillText('BILL OF SUPPLY — PARTICULARS', centerX, 98);
+
+  let y = 148;
+  ctx.fillStyle = '#F8FAFC';
+  ctx.fillRect(x0, y, tableW, detailH);
+  ctx.strokeStyle = '#CBD5E1';
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(x0, y, tableW, detailH);
+  ctx.beginPath();
+  ctx.moveTo(x0, y + 52);
+  ctx.lineTo(xEnd, y + 52);
+  if (hasDriver) {
+    ctx.moveTo(x0, y + 104);
+    ctx.lineTo(xEnd, y + 104);
+  }
+  ctx.moveTo(width / 2, y);
+  ctx.lineTo(width / 2, y + detailH);
+  ctx.stroke();
+
+  const metaCell = (cx: number, cy: number, lbl: string, val: string) => {
+    ctx.textAlign = 'left';
+    ctx.font = '700 10px Arial, sans-serif';
+    ctx.fillStyle = '#64748B';
+    ctx.fillText(lbl, cx + 14, cy + 19);
+    ctx.font = '800 15px Arial, sans-serif';
+    ctx.fillStyle = '#0F172A';
+    ctx.fillText(val, cx + 14, cy + 40, tableW / 2 - 28);
+  };
+  metaCell(x0, y, 'BILL NUMBER', `#${data.billNumber || '-'}`);
+  metaCell(width / 2, y, 'DATE', displayDate);
+  metaCell(x0, y + 52, 'TO (CUSTOMER)', data.customerName);
+  metaCell(width / 2, y + 52, 'VEHICLE NUMBER', data.vehicleNumber);
+  if (hasDriver) {
+    metaCell(x0, y + 104, 'DRIVER NAME', data.driverName || '—');
+    metaCell(width / 2, y + 104, 'DRIVER MOBILE', data.driverMobile || '—');
+  }
+  y += detailH + 24;
+
+  // Particulars table header
+  ctx.fillStyle = '#0A2540';
+  ctx.fillRect(x0, y, tableW, 32);
+  ctx.fillStyle = '#F5E2AC';
+  ctx.font = '700 11.5px Arial, sans-serif';
+  const cols = [
+    { x: x0 + 20, text: 'SL', align: 'center' as CanvasTextAlign },
+    { x: x0 + 56, text: 'PARTICULARS', align: 'left' as CanvasTextAlign },
+    { x: x0 + 355, text: 'COUNT', align: 'center' as CanvasTextAlign },
+    { x: x0 + 470, text: 'BOXES', align: 'right' as CanvasTextAlign },
+    { x: x0 + 590, text: 'BOX WT', align: 'right' as CanvasTextAlign },
+    { x: xEnd - 14, text: 'TOTAL WT', align: 'right' as CanvasTextAlign },
+  ];
+  cols.forEach((c) => {
+    ctx.textAlign = c.align;
+    ctx.fillText(c.text, c.x, y + 20);
+  });
+  y += 32;
+
+  if (data.items.length === 0) {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(x0, y, tableW, rowH);
+    ctx.font = '500 13px Arial, sans-serif';
+    ctx.fillStyle = '#64748B';
+    ctx.textAlign = 'center';
+    ctx.fillText('No particulars entered', width / 2, y + 23);
+    y += rowH;
+  } else {
+    data.items.forEach((it, idx) => {
+      ctx.fillStyle = idx % 2 === 1 ? '#F8FAFC' : '#FFFFFF';
+      ctx.fillRect(x0, y, tableW, rowH);
+      ctx.strokeStyle = '#E2E8F0';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x0, y, tableW, rowH);
+      const vals = [
+        { x: x0 + 20, text: String(idx + 1), align: 'center' as CanvasTextAlign, bold: false, color: '#64748B' },
+        { x: x0 + 56, text: it.particulars, align: 'left' as CanvasTextAlign, bold: true, maxW: 235 },
+        { x: x0 + 355, text: it.count || '—', align: 'center' as CanvasTextAlign, bold: false },
+        { x: x0 + 470, text: it.boxes > 0 ? String(it.boxes) : '—', align: 'right' as CanvasTextAlign, bold: false },
+        { x: x0 + 590, text: it.boxWeight != null ? it.boxWeight.toFixed(1) : '—', align: 'right' as CanvasTextAlign, bold: false },
+        { x: xEnd - 14, text: `${it.totalWeight.toFixed(1)} kg`, align: 'right' as CanvasTextAlign, bold: true },
+      ];
+      vals.forEach((v) => {
+        ctx.font = `${v.bold ? '700' : '500'} 13.5px Arial, sans-serif`;
+        ctx.fillStyle = v.color || '#0F172A';
+        ctx.textAlign = v.align;
+        ctx.fillText(v.text, v.x, y + 23, v.maxW);
+      });
+      y += rowH;
+    });
+  }
+
+  ctx.fillStyle = '#EEF4FA';
+  ctx.fillRect(x0, y, tableW, 38);
+  ctx.strokeStyle = '#0A2540';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(x0, y, tableW, 38);
+  ctx.font = '800 14px Arial, sans-serif';
+  ctx.fillStyle = '#0A2540';
+  ctx.textAlign = 'left';
+  ctx.fillText('TOTAL', x0 + 56, y + 24);
+  ctx.textAlign = 'right';
+  ctx.fillText(String(data.totalBoxes), x0 + 470, y + 24);
+  ctx.fillText(`${data.totalGrossWeight.toFixed(1)} kg`, xEnd - 14, y + 24);
+  y += 38;
+
+  if (data.remarks) {
+    ctx.font = '500 12.5px Arial, sans-serif';
+    ctx.fillStyle = '#334155';
+    ctx.textAlign = 'left';
+    ctx.fillText(`Remarks: ${data.remarks}`, x0, y + 26, tableW);
+    y += 44;
+  }
+
+  ctx.font = '500 11px Arial, sans-serif';
+  ctx.fillStyle = '#64748B';
+  ctx.textAlign = 'center';
+  ctx.fillText(`${data.businessName} · Particulars Sheet`, width / 2, y + 28);
+
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error('Failed to generate tuple image.'));
+    }, 'image/png');
+  });
+}
+
+export async function shareTupleOnWhatsApp(
+  data: TupleShareData
+): Promise<'shared' | 'downloaded'> {
+  const safeNum = (data.billNumber || 'tuple').replace(/[^a-zA-Z0-9-_]/g, '_');
+  const fileName = `AparnaSeaFoods_Tuple_${safeNum}.png`;
+
+  if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    const blob = await renderTupleCanvasBlob(data);
+    return shareOrDownloadWebPngBlob(
+      blob,
+      fileName,
+      `${data.businessName} — Tuple #${data.billNumber}`
+    );
+  }
+
+  throw new Error('Use native tuple card capture to share on WhatsApp.');
 }
 
 export function buildShortTextSummary(data: FullTransactionPayload): string {
