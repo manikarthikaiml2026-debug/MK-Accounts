@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Dialog, IconButton, Portal, SegmentedButtons, Snackbar, Text, TextInput } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -56,8 +56,8 @@ const MenuRow: React.FC<MenuRowProps> = ({
   };
 
   return (
-    <FadeSlideIn delay={delay} offsetY={10} scaleFrom={0.99}>
-      <Animated.View style={{ transform: [{ scale }] }}>
+    <FadeSlideIn delay={delay} offsetY={10} scaleFrom={0.99} style={{ flex: 1 }}>
+      <Animated.View style={{ flex: 1, transform: [{ scale }] }}>
         <Pressable
           onPress={onPress}
           onPressIn={() => animateTo(0.985)}
@@ -172,6 +172,8 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
   }, [sheenAnim, jumpAnim, waveAnim]);
 
   const sheenTranslate = sheenAnim.interpolate({ inputRange: [0, 1], outputRange: [-180, 520] });
+  const ctaPulse = waveAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.018] });
+  const ctaIconScale = waveAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] });
   const fishX = jumpAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-54, 0, 54] });
   const fishY = jumpAnim.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [26, -18, -32, -16, 26] });
   const fishRotate = jumpAnim.interpolate({
@@ -311,132 +313,136 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
         </View>
       </View>
 
-      <ScrollView
-        style={[styles.body, { backgroundColor: palette.background }]}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {queuedCount > 0 ? (
-          <View
-            style={[
-              styles.syncBanner,
-              { backgroundColor: palette.warningSoft, borderColor: palette.warning },
-            ]}
-          >
-            <Text variant="bodySmall" style={{ flex: 1, color: palette.warning, fontFamily: FONT.bold }}>
-              {queuedCount} saved offline bill(s) waiting to upload
-            </Text>
-            <Button
-              mode="contained"
-              compact
-              loading={syncing}
-              buttonColor={palette.warning}
-              onPress={() => void handleSyncOffline()}
-            >
-              Sync
-            </Button>
-          </View>
-        ) : null}
-
-        {/* Clean Primary CTA Button */}
-        <FadeSlideIn delay={30} offsetY={12} scaleFrom={0.985}>
-          <Animated.View style={{ transform: [{ scale: ctaScale }] }}>
-            <Pressable
-              onPress={() => navigation.navigate('BillEntry', {})}
-              onPressIn={() => animateCta(0.98)}
-              onPressOut={() => animateCta(1)}
-              android_ripple={{ color: 'rgba(255,255,255,0.18)' }}
+      <View style={[styles.body, { backgroundColor: palette.background }]}>
+        <View style={styles.fullScreenContent}>
+          {queuedCount > 0 ? (
+            <View
               style={[
-                styles.primaryCta,
-                { backgroundColor: palette.success, shadowColor: palette.shadow },
+                styles.syncBanner,
+                { backgroundColor: palette.warningSoft, borderColor: palette.warning },
               ]}
             >
-              <Animated.View
-                pointerEvents="none"
+              <Text variant="bodySmall" style={{ flex: 1, color: palette.warning, fontFamily: FONT.bold }}>
+                {queuedCount} saved offline bill(s) waiting to upload
+              </Text>
+              <Button
+                mode="contained"
+                compact
+                loading={syncing}
+                buttonColor={palette.warning}
+                onPress={() => void handleSyncOffline()}
+              >
+                Sync
+              </Button>
+            </View>
+          ) : null}
+
+          {/* Larger Animated Primary CTA Card */}
+          <FadeSlideIn delay={30} offsetY={14} scaleFrom={0.97} style={{ flex: 1.15, minHeight: 112 }}>
+            <Animated.View style={{ flex: 1, transform: [{ scale: Animated.multiply(ctaScale, ctaPulse) }] }}>
+              <Pressable
+                onPress={() => navigation.navigate('BillEntry', {})}
+                onPressIn={() => animateCta(0.975)}
+                onPressOut={() => animateCta(1)}
+                android_ripple={{ color: 'rgba(255,255,255,0.18)' }}
                 style={[
-                  styles.ctaSheen,
-                  { transform: [{ translateX: sheenTranslate }, { rotate: '20deg' }] },
+                  styles.primaryCta,
+                  { backgroundColor: palette.success, shadowColor: palette.shadow },
                 ]}
-              />
-              <View style={styles.ctaLeft}>
-                <View style={styles.ctaIconWrap}>
-                  <MaterialCommunityIcons name="plus" size={22} color="#FFFFFF" />
+              >
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.ctaSheen,
+                    { transform: [{ translateX: sheenTranslate }, { rotate: '20deg' }] },
+                  ]}
+                />
+                <View style={styles.ctaTopRow}>
+                  <Animated.View style={[styles.ctaIconWrap, { transform: [{ scale: ctaIconScale }] }]}>
+                    <MaterialCommunityIcons name="plus" size={26} color="#FFFFFF" />
+                  </Animated.View>
+                  <View style={styles.ctaPill}>
+                    <Text style={styles.ctaPillText}>NEW BILL</Text>
+                    <MaterialCommunityIcons name="arrow-right" size={14} color="#081F3A" />
+                  </View>
                 </View>
                 <View>
                   <Text style={styles.ctaTitle}>Create New Tuple</Text>
-                  <Text style={styles.ctaSub}>New bill, weight calculation & PDF</Text>
+                  <Text style={styles.ctaSub}>
+                    Enter particulars, calculate weights & rates, expenses & PDF
+                  </Text>
+                </View>
+              </Pressable>
+            </Animated.View>
+          </FadeSlideIn>
+
+          {/* Single Clean White Card (Stretches to Fill Screen) */}
+          <FadeSlideIn delay={90} offsetY={12} scaleFrom={0.99} style={{ flex: 2.2, minHeight: 250 }}>
+            <View
+              style={[
+                styles.menuCard,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: palette.cardBorder,
+                  shadowColor: palette.shadow,
+                },
+              ]}
+            >
+              <View style={[styles.cardHeader, { borderBottomColor: palette.cardBorder }]}>
+                <Text style={[styles.cardHeaderLabel, { color: palette.textSecondary }]}>
+                  ACCOUNTS & RECORDS
+                </Text>
+                <View style={[styles.roleTag, { backgroundColor: palette.surfaceVariant }]}>
+                  <Text style={[styles.roleTagText, { color: palette.primary }]}>
+                    {isAdmin ? 'ADMIN' : 'STAFF'}
+                  </Text>
                 </View>
               </View>
-              <MaterialCommunityIcons name="arrow-right" size={20} color="#FFFFFF" />
-            </Pressable>
-          </Animated.View>
-        </FadeSlideIn>
 
-        {/* Single Clean White Card (Flat List Layout) */}
-        <FadeSlideIn delay={90} offsetY={12} scaleFrom={0.99}>
-          <View
-            style={[
-              styles.menuCard,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.cardBorder,
-                shadowColor: palette.shadow,
-              },
-            ]}
-          >
-            <View style={[styles.cardHeader, { borderBottomColor: palette.cardBorder }]}>
-              <Text style={[styles.cardHeaderLabel, { color: palette.textSecondary }]}>
-                ACCOUNTS & RECORDS
-              </Text>
-              <View style={[styles.roleTag, { backgroundColor: palette.surfaceVariant }]}>
-                <Text style={[styles.roleTagText, { color: palette.primary }]}>
-                  {isAdmin ? 'ADMIN' : 'STAFF'}
-                </Text>
+              <View style={styles.menuRowsWrap}>
+                <MenuRow
+                  title="Bill History"
+                  subtitle="Search, view, delete & share bills"
+                  icon="history"
+                  iconColor={palette.accent}
+                  iconBg={palette.infoSoft}
+                  delay={120}
+                  onPress={() => navigation.navigate('BillHistory')}
+                />
+                <MenuRow
+                  title="Customer Accounts"
+                  subtitle="Balances, payments & transaction history"
+                  icon="account-group-outline"
+                  iconColor={palette.primary}
+                  iconBg={palette.surfaceVariant}
+                  delay={155}
+                  onPress={() => navigation.navigate('Customers')}
+                />
+                <MenuRow
+                  title="Expenses"
+                  subtitle="Ice, packing boys, gumasta & vehicle"
+                  icon="cash-minus"
+                  iconColor={palette.warning}
+                  iconBg={palette.warningSoft}
+                  delay={190}
+                  onPress={() => navigation.navigate('ExpensesOverview')}
+                />
+                <MenuRow
+                  title="Log History"
+                  subtitle="Track who created or edited records"
+                  icon="clipboard-text-clock-outline"
+                  iconColor={palette.success}
+                  iconBg={palette.successSoft}
+                  delay={225}
+                  isLast
+                  onPress={() => navigation.navigate('LogHistory')}
+                />
               </View>
             </View>
+          </FadeSlideIn>
 
-            <MenuRow
-              title="Bill History"
-              subtitle="Search, view, delete & share bills"
-              icon="history"
-              iconColor={palette.accent}
-              iconBg={palette.infoSoft}
-              delay={120}
-              onPress={() => navigation.navigate('BillHistory')}
-            />
-            <MenuRow
-              title="Customer Accounts"
-              subtitle="Balances, payments & transaction history"
-              icon="account-group-outline"
-              iconColor={palette.primary}
-              iconBg={palette.surfaceVariant}
-              delay={155}
-              onPress={() => navigation.navigate('Customers')}
-            />
-            <MenuRow
-              title="Expenses"
-              subtitle="Ice, packing boys, gumasta & vehicle"
-              icon="cash-minus"
-              iconColor={palette.warning}
-              iconBg={palette.warningSoft}
-              delay={190}
-              onPress={() => navigation.navigate('ExpensesOverview')}
-            />
-            <MenuRow
-              title="Log History"
-              subtitle="Track who created or edited records"
-              icon="clipboard-text-clock-outline"
-              iconColor={palette.success}
-              iconBg={palette.successSoft}
-              delay={225}
-              isLast
-              onPress={() => navigation.navigate('LogHistory')}
-            />
-          </View>
-        </FadeSlideIn>
-
-        {/* Full-Screen Marine Wave & Jumping Fish / Prawn Stage */}
-        <FadeSlideIn delay={260} offsetY={12} scaleFrom={0.99} style={{ flex: 1, minHeight: 132 }}>
+          {/* Full-Screen Marine Wave & Jumping Fish Stage */}
+          <FadeSlideIn delay={260} offsetY={12} scaleFrom={0.99} style={{ flex: 0.95, minHeight: 104 }}>
           <View
             style={[
               styles.oceanStage,
@@ -500,7 +506,8 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
             />
           </View>
         </FadeSlideIn>
-      </ScrollView>
+        </View>
+      </View>
 
       <Portal>
         <Dialog visible={addUserVisible} onDismiss={() => setAddUserVisible(false)}>
@@ -639,10 +646,10 @@ const styles = StyleSheet.create({
     margin: 0,
   },
   body: { flex: 1 },
-  scrollContent: {
-    flexGrow: 1,
-    padding: 16,
-    paddingBottom: 16,
+  fullScreenContent: {
+    flex: 1,
+    padding: 14,
+    gap: 12,
     maxWidth: 640,
     width: '100%',
     alignSelf: 'center',
@@ -653,56 +660,70 @@ const styles = StyleSheet.create({
     gap: 10,
     borderWidth: 1,
     borderRadius: 12,
-    padding: 12,
-    marginBottom: 14,
+    padding: 10,
   },
   primaryCta: {
-    borderRadius: 14,
-    paddingHorizontal: 16,
+    flex: 1,
+    borderRadius: 16,
+    paddingHorizontal: 18,
     paddingVertical: 14,
-    marginBottom: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
     overflow: 'hidden',
     position: 'relative',
-    elevation: 2,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.14,
-    shadowRadius: 8,
+    elevation: 3,
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.16,
+    shadowRadius: 10,
   },
   ctaSheen: {
     position: 'absolute',
     top: -30,
     bottom: -30,
-    width: 64,
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    width: 72,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
   },
-  ctaLeft: {
+  ctaTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    justifyContent: 'space-between',
   },
   ctaIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.18)',
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    backgroundColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  ctaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#F7D469',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  ctaPillText: {
+    color: '#081F3A',
+    fontSize: 10,
+    fontFamily: FONT.extraBold,
+    letterSpacing: 0.7,
+  },
   ctaTitle: {
     color: '#FFFFFF',
-    fontSize: 16.5,
-    fontFamily: FONT.bold,
+    fontSize: 21,
+    fontFamily: FONT.display,
+    letterSpacing: 0.2,
   },
   ctaSub: {
-    color: 'rgba(255,255,255,0.86)',
-    fontSize: 12,
+    color: 'rgba(255,255,255,0.88)',
+    fontSize: 12.5,
     fontFamily: FONT.medium,
-    marginTop: 1,
+    marginTop: 2,
   },
   menuCard: {
+    flex: 1,
     borderRadius: 16,
     borderWidth: 1,
     overflow: 'hidden',
@@ -711,16 +732,19 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 8,
   },
+  menuRowsWrap: {
+    flex: 1,
+  },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 10,
     borderBottomWidth: 1,
   },
   cardHeaderLabel: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontFamily: FONT.bold,
     letterSpacing: 0.9,
   },
@@ -735,10 +759,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   menuRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 14,
     gap: 13,
   },
   rowIcon: {
@@ -759,14 +783,13 @@ const styles = StyleSheet.create({
   },
   oceanStage: {
     flex: 1,
-    minHeight: 132,
-    marginTop: 14,
+    minHeight: 104,
     borderRadius: 16,
     borderWidth: 1,
     overflow: 'hidden',
     position: 'relative',
     justifyContent: 'space-between',
-    padding: 14,
+    padding: 12,
   },
   oceanHeaderRow: {
     flexDirection: 'row',
