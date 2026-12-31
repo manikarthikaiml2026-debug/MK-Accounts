@@ -466,11 +466,11 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
                 transform: [
                   { translateX: prawnX },
                   { translateY: prawnY },
-                  { scaleX: -1 },
+                  { rotate: fishRotate },
                 ],
               }}
             >
-              <MaterialCommunityIcons name="fish" size={13} color={palette.primaryLight} />
+              <Text style={{ fontSize: 15, lineHeight: 17 }}>🦐</Text>
             </Animated.View>
             <View style={[styles.waterTrack, { backgroundColor: `${palette.accent}25` }]}>
               <Animated.View
