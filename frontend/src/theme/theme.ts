@@ -25,30 +25,30 @@ export interface AppPalette {
 }
 
 /**
- * Royal Maritime Navy, Ocean Teal & Champagne Gold palette tailored for APARNA SEA FOODS.
+ * MK Aqua–inspired Royal Marine Navy, Warm Ivory, Emerald Green & Gold palette.
  */
 export const lightPalette: AppPalette = {
-  primary: '#0A2540',
-  primaryDark: '#051626',
-  primaryLight: '#17426F',
-  accent: '#146C80',
-  gold: '#C89D3C',
-  goldLight: '#EBD085',
-  goldSoft: '#FCF6E8',
-  background: '#F5F7FB',
+  primary: '#0B2A4A',
+  primaryDark: '#081F3A',
+  primaryLight: '#174878',
+  accent: '#0E74B8',
+  gold: '#E2B03B',
+  goldLight: '#F7D469',
+  goldSoft: '#FEF7DF',
+  background: '#F7F5EE',
   surface: '#FFFFFF',
-  surfaceVariant: '#ECF1F8',
-  cardBorder: '#DCE4EF',
-  textPrimary: '#0B1C2E',
-  textSecondary: '#51677E',
-  success: '#0E7C52',
-  successSoft: '#E6F6EF',
-  warning: '#B26B0B',
-  warningSoft: '#FEF4E4',
+  surfaceVariant: '#F1EFE6',
+  cardBorder: '#E9DFC3',
+  textPrimary: '#0F1F2E',
+  textSecondary: '#5B6B7C',
+  success: '#0D7C52',
+  successSoft: '#E6F6EE',
+  warning: '#B86E0A',
+  warningSoft: '#FEF3DC',
   danger: '#B83227',
   dangerSoft: '#FCECEB',
-  infoSoft: '#EAF2FA',
-  shadow: 'rgba(5, 22, 38, 0.09)',
+  infoSoft: '#E8F3FC',
+  shadow: 'rgba(11, 42, 74, 0.09)',
 };
 
 export const darkPalette: AppPalette = {

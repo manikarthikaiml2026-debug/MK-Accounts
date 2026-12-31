@@ -93,7 +93,18 @@ const BentoCard: React.FC<BentoCardProps> = ({
           <View style={compact ? undefined : { flex: 1, marginLeft: 14 }}>
             <Text
               variant="titleMedium"
-              style={{ color: palette.textPrimary, fontWeight: '800', fontSize: 16.5, letterSpacing: -0.2 }}
+              style={{
+                color: palette.textPrimary,
+                fontWeight: '700',
+                fontSize: 17,
+                letterSpacing: 0.1,
+                fontFamily: Platform.select({
+                  web: 'Georgia, "Times New Roman", serif',
+                  ios: 'Georgia',
+                  android: 'serif',
+                  default: 'serif',
+                }),
+              }}
             >
               {title}
             </Text>
@@ -143,9 +154,10 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
   const [newUserError, setNewUserError] = useState('');
   const [creatingUser, setCreatingUser] = useState(false);
 
-  // Subtle living animations (logo halo + online sync dot + hero card press)
+  // Subtle living animations (logo halo + online sync dot + hero card press + sheen sweep)
   const haloAnim = useRef(new Animated.Value(0)).current;
   const heroScale = useRef(new Animated.Value(1)).current;
+  const sheenAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -164,12 +176,34 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
         }),
       ])
     );
+    const sheenLoop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(1400),
+        Animated.timing(sheenAnim, {
+          toValue: 1,
+          duration: 1400,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.timing(sheenAnim, {
+          toValue: 0,
+          duration: 0,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.delay(2400),
+      ])
+    );
     loop.start();
-    return () => loop.stop();
-  }, [haloAnim]);
+    sheenLoop.start();
+    return () => {
+      loop.stop();
+      sheenLoop.stop();
+    };
+  }, [haloAnim, sheenAnim]);
 
-  const logoScale = haloAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.045] });
+  const logoScale = haloAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] });
   const dotOpacity = haloAnim.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] });
+  const sheenTranslate = sheenAnim.interpolate({ inputRange: [0, 1], outputRange: [-220, 520] });
 
   useFocusEffect(
     useCallback(() => {
@@ -367,20 +401,27 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
               style={[
                 styles.heroActionCard,
                 {
-                  backgroundColor: palette.primary,
+                  backgroundColor: palette.success,
                   borderColor: palette.gold,
                   shadowColor: palette.shadow,
                 },
               ]}
             >
-              <View style={[styles.heroDecorCircle, { backgroundColor: palette.accent }]} />
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.heroSheen,
+                  { transform: [{ translateX: sheenTranslate }, { rotate: '22deg' }] },
+                ]}
+              />
+              <View style={[styles.heroDecorCircle, { backgroundColor: palette.goldLight }]} />
               <View style={styles.heroCardTop}>
-                <View style={[styles.heroIconWrap, { borderColor: 'rgba(235, 208, 133, 0.5)' }]}>
+                <View style={[styles.heroIconWrap, { borderColor: 'rgba(247, 212, 105, 0.55)' }]}>
                   <MaterialCommunityIcons name="file-plus-outline" size={28} color={palette.goldLight} />
                 </View>
-                <View style={[styles.heroBadge, { backgroundColor: palette.gold }]}>
+                <View style={[styles.heroBadge, { backgroundColor: palette.goldLight }]}>
                   <Text style={styles.heroBadgeText}>NEW ENTRY</Text>
-                  <MaterialCommunityIcons name="arrow-right" size={14} color="#051626" />
+                  <MaterialCommunityIcons name="arrow-right" size={14} color="#081F3A" />
                 </View>
               </View>
 
@@ -601,8 +642,19 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   crestImg: { width: '100%', height: '100%' },
-  headerAppName: { color: '#FFFFFF', fontSize: 21, fontWeight: '800', letterSpacing: -0.3 },
-  headerSubtitle: { fontSize: 10.5, fontWeight: '800', letterSpacing: 1.5, marginTop: 1 },
+  headerAppName: {
+    color: '#FFFFFF',
+    fontSize: 22,
+    fontWeight: '700',
+    letterSpacing: 0.1,
+    fontFamily: Platform.select({
+      web: 'Georgia, "Times New Roman", serif',
+      ios: 'Georgia',
+      android: 'serif',
+      default: 'serif',
+    }),
+  },
+  headerSubtitle: { fontSize: 10.5, fontWeight: '700', letterSpacing: 1.2, marginTop: 1 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   glassIconBtn: {
     width: 36,
@@ -633,12 +685,11 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   welcomeName: {
-    fontSize: 17.5,
+    fontSize: 17,
     fontWeight: '700',
-    fontStyle: 'italic',
-    letterSpacing: 0.4,
+    letterSpacing: 0.2,
     fontFamily: Platform.select({
-      web: 'Georgia, "Palatino Linotype", "Book Antiqua", serif',
+      web: 'Georgia, "Times New Roman", serif',
       ios: 'Georgia',
       android: 'serif',
       default: 'serif',
@@ -668,6 +719,13 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 16,
   },
+  heroSheen: {
+    position: 'absolute',
+    top: -40,
+    bottom: -40,
+    width: 72,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+  },
   heroDecorCircle: {
     position: 'absolute',
     width: 150,
@@ -675,7 +733,7 @@ const styles = StyleSheet.create({
     borderRadius: 75,
     right: -38,
     bottom: -48,
-    opacity: 0.22,
+    opacity: 0.18,
   },
   heroCardTop: {
     flexDirection: 'row',
@@ -708,9 +766,15 @@ const styles = StyleSheet.create({
   },
   heroActionTitle: {
     color: '#FFFFFF',
-    fontSize: 21,
-    fontWeight: '800',
-    letterSpacing: -0.3,
+    fontSize: 22,
+    fontWeight: '700',
+    letterSpacing: 0.1,
+    fontFamily: Platform.select({
+      web: 'Georgia, "Times New Roman", serif',
+      ios: 'Georgia',
+      android: 'serif',
+      default: 'serif',
+    }),
   },
   heroActionSub: {
     color: 'rgba(255,255,255,0.82)',
