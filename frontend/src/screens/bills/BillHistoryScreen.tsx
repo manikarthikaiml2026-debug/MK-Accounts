@@ -12,6 +12,7 @@ import {
   Text,
   TextInput,
 } from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { billsApi } from '../../api/billsApi';
 import { reportsApi } from '../../api/reportsApi';
@@ -46,6 +47,10 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
   const [resetting, setResetting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<BillRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkDeleteVisible, setBulkDeleteVisible] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   const load = useCallback(async (q = '', pFilter = '', isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -95,6 +100,34 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
       setErrorMsg(getApiErrorMessage(err));
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    setBulkDeleting(true);
+    setErrorMsg('');
+    try {
+      for (const id of selectedIds) {
+        await billsApi.deleteOrCancel(id, 'Bulk deleted from Bill History');
+      }
+      const deletedCount = selectedIds.length;
+      setBills((prev) => prev.filter((b) => !selectedIds.includes(b._id)));
+      setSelectedIds([]);
+      setSelectMode(false);
+      setBulkDeleteVisible(false);
+      await customerCache.clear();
+      setSnackMsg(`Deleted ${deletedCount} bill(s) and updated customer balances.`);
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err));
+    } finally {
+      setBulkDeleting(false);
     }
   };
 
@@ -152,6 +185,22 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
               {f.label}
             </Chip>
           ))}
+          {bills.length > 0 ? (
+            <Chip
+              icon={selectMode ? 'close' : 'checkbox-multiple-marked-outline'}
+              onPress={() => {
+                setSelectMode((prev) => !prev);
+                setSelectedIds([]);
+              }}
+              style={{
+                marginRight: 8,
+                backgroundColor: selectMode ? palette.primary : palette.surfaceVariant,
+              }}
+              textStyle={{ color: selectMode ? '#FFF' : palette.textPrimary, fontWeight: '700' }}
+            >
+              {selectMode ? 'Cancel Select' : 'Select'}
+            </Chip>
+          ) : null}
           {isAdmin && bills.length > 0 ? (
             <Chip
               icon="delete-sweep-outline"
@@ -166,6 +215,36 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
             </Chip>
           ) : null}
         </ScrollView>
+
+        {selectMode ? (
+          <View style={[styles.bulkBar, { backgroundColor: palette.surface, borderColor: palette.cardBorder }]}>
+            <Text style={{ fontWeight: '700', color: palette.textPrimary, fontSize: 13 }}>
+              {selectedIds.length} selected
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button
+                compact
+                mode="text"
+                onPress={() =>
+                  setSelectedIds(
+                    selectedIds.length === bills.length ? [] : bills.map((b) => b._id)
+                  )
+                }
+              >
+                {selectedIds.length === bills.length ? 'Unselect All' : 'Select All'}
+              </Button>
+              <Button
+                compact
+                mode="contained"
+                buttonColor={palette.danger}
+                disabled={selectedIds.length === 0}
+                onPress={() => setBulkDeleteVisible(true)}
+              >
+                Delete ({selectedIds.length})
+              </Button>
+            </View>
+          </View>
+        ) : null}
       </View>
 
       <ScrollView
@@ -177,35 +256,64 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
         {errorMsg ? <ErrorBanner message={errorMsg} onRetry={() => void load(search, paymentFilter)} /> : null}
         {loading && !refreshing ? <AnimatedLoader message="Loading bills..." /> : null}
 
-        {bills.map((b, idx) => (
+        {bills.map((b, idx) => {
+          const isSelected = selectedIds.includes(b._id);
+          return (
           <FadeSlideIn key={b._id} delay={idx < 8 ? idx * 35 : 0} offsetY={10}>
             <Pressable
-              onPress={() => navigation.navigate('BillSummary', { billId: b._id })}
+              onPress={() =>
+                selectMode
+                  ? toggleSelect(b._id)
+                  : navigation.navigate('BillSummary', { billId: b._id })
+              }
               style={[
                 styles.card,
-                { backgroundColor: palette.surface, borderColor: palette.cardBorder },
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: isSelected ? palette.primary : palette.cardBorder,
+                  borderWidth: isSelected ? 1.8 : 1,
+                },
               ]}
             >
             <View style={styles.rowBetween}>
-              <Text variant="titleMedium" style={{ fontWeight: '800', color: palette.primary }}>
-                Bill #{b.billNumber} {b.isLocked ? '🔒' : ''}
+              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, paddingRight: 8 }}>
+                {selectMode ? (
+                  <MaterialCommunityIcons
+                    name={isSelected ? 'checkbox-marked' : 'checkbox-blank-outline'}
+                    size={21}
+                    color={isSelected ? palette.primary : palette.textSecondary}
+                    style={{ marginRight: 8 }}
+                  />
+                ) : null}
+                <Text variant="titleMedium" style={{ fontWeight: '800', color: palette.primary }}>
+                  Bill #{b.billNumber} {b.isLocked ? '🔒' : ''}
+                </Text>
+              </View>
+              <Text variant="titleMedium" style={{ fontWeight: '800', color: palette.textPrimary }}>
+                {formatINR(b.finalTransactionAmountPaise)}
+              </Text>
+            </View>
+
+            <View style={[styles.rowBetween, { marginTop: 2 }]}>
+              <Text
+                variant="bodyMedium"
+                numberOfLines={1}
+                style={{ fontWeight: '600', color: palette.textPrimary, flex: 1, paddingRight: 8 }}
+              >
+                {b.customerNameSnapshot} · {b.vehicleNumber}
               </Text>
               <Text variant="bodySmall" style={{ color: palette.textSecondary }}>
                 {formatDisplayDate(b.billDate)}
               </Text>
             </View>
 
-            <Text variant="bodyMedium" style={{ fontWeight: '600', color: palette.textPrimary, marginTop: 2 }}>
-              {b.customerNameSnapshot} · {b.vehicleNumber}
-            </Text>
-
-            <View style={[styles.rowBetween, { marginTop: 8 }]}>
-              <View>
+            <View style={[styles.rowBetween, { marginTop: 8, alignItems: 'flex-end' }]}>
+              <View style={{ flex: 1, paddingRight: 8 }}>
                 <Text variant="bodySmall" style={{ color: palette.textSecondary }}>
                   Gross: {b.totalGrossWeight.toFixed(1)} kg · Net: {b.totalNetWeight.toFixed(1)} kg
                 </Text>
                 <View style={styles.chipsRow}>
-                  <Chip compact style={{ marginRight: 6, backgroundColor: palette.surfaceVariant }}>
+                  <Chip compact style={{ backgroundColor: palette.surfaceVariant }}>
                     {b.status.replace('_', ' ').toUpperCase()}
                   </Chip>
                   <Chip compact textStyle={{ color: statusColor(b.paymentStatus), fontWeight: '700' }}>
@@ -218,10 +326,7 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
                 </View>
               </View>
 
-              <View style={{ alignItems: 'flex-end' }}>
-                <Text variant="titleMedium" style={{ fontWeight: '800', color: palette.textPrimary }}>
-                  {formatINR(b.finalTransactionAmountPaise)}
-                </Text>
+              {!selectMode ? (
                 <View style={styles.rowActions}>
                   <IconButton
                     icon="content-copy"
@@ -229,21 +334,20 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
                     style={{ margin: 0 }}
                     onPress={() => void handleDuplicate(b._id)}
                   />
-                  {isAdmin ? (
-                    <IconButton
-                      icon="delete-outline"
-                      iconColor={palette.danger}
-                      size={19}
-                      style={{ margin: 0 }}
-                      onPress={() => setDeleteTarget(b)}
-                    />
-                  ) : null}
+                  <IconButton
+                    icon="delete-outline"
+                    iconColor={palette.danger}
+                    size={19}
+                    style={{ margin: 0 }}
+                    onPress={() => setDeleteTarget(b)}
+                  />
                 </View>
-              </View>
+              ) : null}
             </View>
             </Pressable>
           </FadeSlideIn>
-        ))}
+          );
+        })}
 
         {!loading && bills.length === 0 ? (
           <Text style={{ textAlign: 'center', color: palette.textSecondary, marginTop: 36 }}>
@@ -307,6 +411,16 @@ export const BillHistoryScreen: React.FC<Props> = ({ navigation }) => {
         onConfirm={() => void handleDeleteBill()}
       />
 
+      <ConfirmDialog
+        visible={bulkDeleteVisible}
+        title={`Delete ${selectedIds.length} Selected Bill(s)?`}
+        message="This will permanently delete the selected bills and recalculate the affected customers' balances."
+        confirmLabel={bulkDeleting ? 'Deleting...' : `Delete ${selectedIds.length} Bills`}
+        destructive
+        onCancel={() => !bulkDeleting && setBulkDeleteVisible(false)}
+        onConfirm={() => void handleBulkDelete()}
+      />
+
       <Snackbar visible={!!snackMsg} onDismiss={() => setSnackMsg('')} duration={2800}>
         {snackMsg}
       </Snackbar>
@@ -326,6 +440,16 @@ const styles = StyleSheet.create({
   },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   rowActions: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
-  chipsRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
+  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 6 },
+  bulkBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
   fab: { position: 'absolute', right: 18, bottom: 22 },
 });

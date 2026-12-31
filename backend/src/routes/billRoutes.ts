@@ -95,6 +95,6 @@ router.put('/:id/expenses', validate(expensesSchema), saveExpenses);
 router.post('/:id/finalize', finalizeBill);
 router.post('/:id/lock', requireRole('admin'), toggleBillLock);
 router.post('/:id/duplicate', duplicateBill);
-router.delete('/:id', requireRole('admin'), deleteOrCancelBill);
+router.delete('/:id', deleteOrCancelBill);
 
 export default router;
