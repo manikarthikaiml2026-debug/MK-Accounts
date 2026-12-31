@@ -22,25 +22,25 @@ import { customerCache } from '../../utils/storage';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Dashboard'>;
 
-interface BentoCardProps {
+interface MenuRowProps {
   title: string;
   subtitle: string;
   icon: keyof typeof MaterialCommunityIcons.glyphMap;
-  accentColor: string;
-  accentSoft: string;
+  iconColor: string;
+  iconBg: string;
+  isLast?: boolean;
   delay: number;
-  compact?: boolean;
   onPress: () => void;
 }
 
-const BentoCard: React.FC<BentoCardProps> = ({
+const MenuRow: React.FC<MenuRowProps> = ({
   title,
   subtitle,
   icon,
-  accentColor,
-  accentSoft,
+  iconColor,
+  iconBg,
+  isLast,
   delay,
-  compact,
   onPress,
 }) => {
   const { palette } = useAppTheme();
@@ -49,80 +49,36 @@ const BentoCard: React.FC<BentoCardProps> = ({
   const animateTo = (toValue: number) => {
     Animated.spring(scale, {
       toValue,
-      friction: 6,
-      tension: 200,
+      friction: 8,
+      tension: 240,
       useNativeDriver: Platform.OS !== 'web',
     }).start();
   };
 
   return (
-    <FadeSlideIn delay={delay} offsetY={16} style={compact ? styles.bentoHalf : undefined}>
-      <Animated.View style={{ transform: [{ scale }], flex: compact ? 1 : undefined }}>
+    <FadeSlideIn delay={delay} offsetY={10} scaleFrom={0.99}>
+      <Animated.View style={{ transform: [{ scale }] }}>
         <Pressable
           onPress={onPress}
-          onPressIn={() => animateTo(0.968)}
+          onPressIn={() => animateTo(0.985)}
           onPressOut={() => animateTo(1)}
-          android_ripple={{ color: palette.surfaceVariant }}
-          style={[
-            compact ? styles.compactCard : styles.wideCard,
-            {
-              backgroundColor: palette.surface,
-              borderColor: palette.cardBorder,
-              shadowColor: palette.shadow,
-            },
+          android_ripple={{ color: `${iconColor}14` }}
+          style={({ pressed }) => [
+            styles.menuRow,
+            !isLast && { borderBottomWidth: 1, borderBottomColor: palette.cardBorder },
+            pressed && { backgroundColor: palette.surfaceVariant },
           ]}
         >
-          <View style={compact ? styles.compactTop : styles.wideLeft}>
-            <View
-              style={[
-                styles.bentoIconBox,
-                {
-                  backgroundColor: accentSoft,
-                  borderColor: `${accentColor}35`,
-                },
-              ]}
-            >
-              <MaterialCommunityIcons name={icon} size={25} color={accentColor} />
-            </View>
-            {compact ? (
-              <View style={[styles.miniArrow, { backgroundColor: palette.surfaceVariant }]}>
-                <MaterialCommunityIcons name="arrow-top-right" size={16} color={palette.primary} />
-              </View>
-            ) : null}
+          <View style={[styles.rowIcon, { backgroundColor: iconBg }]}>
+            <MaterialCommunityIcons name={icon} size={21} color={iconColor} />
           </View>
-
-          <View style={compact ? undefined : { flex: 1, marginLeft: 14 }}>
-            <Text
-              variant="titleMedium"
-              style={{
-                color: palette.textPrimary,
-                fontFamily: FONT.display,
-                fontSize: 17.5,
-                letterSpacing: 0.1,
-              }}
-            >
-              {title}
-            </Text>
-            <Text
-              variant="bodySmall"
-              numberOfLines={2}
-              style={{
-                color: palette.textSecondary,
-                fontFamily: FONT.medium,
-                marginTop: 4,
-                fontSize: 12.5,
-                lineHeight: 17.5,
-              }}
-            >
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>{title}</Text>
+            <Text style={[styles.rowSubtitle, { color: palette.textSecondary }]} numberOfLines={1}>
               {subtitle}
             </Text>
           </View>
-
-          {!compact ? (
-            <View style={[styles.miniArrow, { backgroundColor: palette.surfaceVariant, marginLeft: 10 }]}>
-              <MaterialCommunityIcons name="chevron-right" size={20} color={palette.primary} />
-            </View>
-          ) : null}
+          <MaterialCommunityIcons name="chevron-right" size={20} color={palette.textSecondary} />
         </Pressable>
       </Animated.View>
     </FadeSlideIn>
@@ -140,7 +96,7 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
   const [snackMsg, setSnackMsg] = useState('');
   const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
 
-  // Add Client / Staff Login Dialog (admin only)
+  // Add Staff / Client Login Dialog (admin only)
   const [addUserVisible, setAddUserVisible] = useState(false);
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
@@ -150,34 +106,16 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
   const [newUserError, setNewUserError] = useState('');
   const [creatingUser, setCreatingUser] = useState(false);
 
-  // Subtle living animations (logo halo + online sync dot + hero card press + sheen sweep)
-  const haloAnim = useRef(new Animated.Value(0)).current;
-  const heroScale = useRef(new Animated.Value(1)).current;
+  const ctaScale = useRef(new Animated.Value(1)).current;
   const sheenAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(haloAnim, {
-          toValue: 1,
-          duration: 2200,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-        Animated.timing(haloAnim, {
-          toValue: 0,
-          duration: 2200,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-      ])
-    );
     const sheenLoop = Animated.loop(
       Animated.sequence([
-        Animated.delay(1400),
+        Animated.delay(1600),
         Animated.timing(sheenAnim, {
           toValue: 1,
-          duration: 1400,
+          duration: 1300,
           easing: Easing.inOut(Easing.quad),
           useNativeDriver: Platform.OS !== 'web',
         }),
@@ -186,19 +124,14 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
           duration: 0,
           useNativeDriver: Platform.OS !== 'web',
         }),
-        Animated.delay(2400),
+        Animated.delay(2600),
       ])
     );
-    loop.start();
     sheenLoop.start();
-    return () => {
-      loop.stop();
-      sheenLoop.stop();
-    };
-  }, [haloAnim, sheenAnim]);
+    return () => sheenLoop.stop();
+  }, [sheenAnim]);
 
-  const logoScale = haloAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] });
-  const sheenTranslate = sheenAnim.interpolate({ inputRange: [0, 1], outputRange: [-220, 520] });
+  const sheenTranslate = sheenAnim.interpolate({ inputRange: [0, 1], outputRange: [-180, 520] });
 
   useFocusEffect(
     useCallback(() => {
@@ -264,99 +197,62 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
     }
   };
 
-  const animateHero = (toValue: number) => {
-    Animated.spring(heroScale, {
+  const animateCta = (toValue: number) => {
+    Animated.spring(ctaScale, {
       toValue,
-      friction: 6,
-      tension: 190,
+      friction: 7,
+      tension: 220,
       useNativeDriver: Platform.OS !== 'web',
     }).start();
   };
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: palette.primaryDark }]}>
-      {/* Royal Midnight Hero Header with Layered Glow Orbs */}
-      <View style={[styles.heroHeader, { backgroundColor: palette.primaryDark }]}>
-        <View style={[styles.orbOne, { backgroundColor: palette.accent }]} />
-        <View style={[styles.orbTwo, { backgroundColor: palette.gold }]} />
-
-        <View style={styles.headerRow}>
-          <View style={styles.brandRow}>
-            <Animated.View
-              style={[
-                styles.crestOuter,
-                { borderColor: palette.gold, transform: [{ scale: logoScale }] },
-              ]}
-            >
-              <Image source={APP_LOGO} style={styles.crestImg} resizeMode="cover" />
-            </Animated.View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.headerAppName} numberOfLines={1}>
-                {appName}
-              </Text>
-              <Text style={[styles.headerSubtitle, { color: palette.goldLight }]}>
-                {businessName.toUpperCase()}
-              </Text>
-            </View>
+    <SafeAreaView style={[styles.safe, { backgroundColor: palette.primaryDark }]} edges={['top']}>
+      {/* Sleek Single-Row Header */}
+      <View style={[styles.topBar, { backgroundColor: palette.primaryDark }]}>
+        <View style={styles.brandRow}>
+          <View style={styles.logoFrame}>
+            <Image source={APP_LOGO} style={styles.logoImg} resizeMode="cover" />
           </View>
-
-          <View style={styles.headerActions}>
-            {isAdmin ? (
-              <View style={styles.glassIconBtn}>
-                <IconButton
-                  icon="account-plus-outline"
-                  iconColor={palette.goldLight}
-                  size={20}
-                  style={{ margin: 0 }}
-                  onPress={() => {
-                    setNewUserError('');
-                    setAddUserVisible(true);
-                  }}
-                />
-              </View>
-            ) : null}
-            <View style={styles.glassIconBtn}>
-              <IconButton
-                icon={isDark ? 'weather-sunny' : 'weather-night'}
-                iconColor={palette.goldLight}
-                size={20}
-                style={{ margin: 0 }}
-                onPress={() => void toggleTheme()}
-              />
-            </View>
-            <View style={styles.glassIconBtn}>
-              <IconButton
-                icon="logout"
-                iconColor="rgba(255,255,255,0.9)"
-                size={19}
-                style={{ margin: 0 }}
-                onPress={() => setLogoutDialogVisible(true)}
-              />
-            </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.brandTitle} numberOfLines={1}>
+              {appName}
+            </Text>
+            <Text style={[styles.brandWelcome, { color: palette.goldLight }]} numberOfLines={1}>
+              Welcome back, {user?.name || businessName}
+            </Text>
           </View>
         </View>
 
-        {/* Welcome Greeting Strip */}
-        <View style={styles.greetingBar}>
-          <View style={{ flex: 1, paddingRight: 8 }}>
-            <Text style={styles.welcomeLabel} numberOfLines={1}>
-              <Text style={styles.welcomePrefix}>Welcome back, </Text>
-              <Text style={[styles.welcomeName, { color: palette.goldLight }]}>
-                {user?.name || 'Aparna Sea Foods'}
-              </Text>
-            </Text>
-          </View>
-          <View style={[styles.rolePill, { borderColor: 'rgba(235, 208, 133, 0.45)' }]}>
-            <Text style={[styles.rolePillText, { color: palette.goldLight }]}>
-              {isAdmin ? 'ADMIN' : 'STAFF'}
-            </Text>
-          </View>
+        <View style={styles.headerActions}>
+          {isAdmin ? (
+            <IconButton
+              icon="account-plus-outline"
+              iconColor={palette.goldLight}
+              size={20}
+              style={styles.iconBtn}
+              onPress={() => {
+                setNewUserError('');
+                setAddUserVisible(true);
+              }}
+            />
+          ) : null}
+          <IconButton
+            icon={isDark ? 'weather-sunny' : 'weather-night'}
+            iconColor="#FFFFFF"
+            size={20}
+            style={styles.iconBtn}
+            onPress={() => void toggleTheme()}
+          />
+          <IconButton
+            icon="logout"
+            iconColor="rgba(255,255,255,0.85)"
+            size={19}
+            style={styles.iconBtn}
+            onPress={() => setLogoutDialogVisible(true)}
+          />
         </View>
       </View>
-
-      {/* Dual Ocean-Teal & Champagne-Gold Trim */}
-      <View style={[styles.tealTrim, { backgroundColor: palette.accent }]} />
-      <View style={[styles.goldTrim, { backgroundColor: palette.gold }]} />
 
       <ScrollView
         style={[styles.body, { backgroundColor: palette.background }]}
@@ -370,7 +266,7 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
               { backgroundColor: palette.warningSoft, borderColor: palette.warning },
             ]}
           >
-            <Text variant="bodySmall" style={{ flex: 1, color: palette.warning, fontWeight: '700' }}>
+            <Text variant="bodySmall" style={{ flex: 1, color: palette.warning, fontFamily: FONT.bold }}>
               {queuedCount} saved offline bill(s) waiting to upload
             </Text>
             <Button
@@ -385,98 +281,102 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
           </View>
         ) : null}
 
-        {/* Featured Hero Action: Create New Tuple */}
-        <FadeSlideIn delay={40} offsetY={16}>
-          <Animated.View style={{ transform: [{ scale: heroScale }] }}>
+        {/* Clean Primary CTA Button */}
+        <FadeSlideIn delay={30} offsetY={12} scaleFrom={0.985}>
+          <Animated.View style={{ transform: [{ scale: ctaScale }] }}>
             <Pressable
               onPress={() => navigation.navigate('BillEntry', {})}
-              onPressIn={() => animateHero(0.972)}
-              onPressOut={() => animateHero(1)}
-              android_ripple={{ color: 'rgba(255,255,255,0.16)' }}
+              onPressIn={() => animateCta(0.98)}
+              onPressOut={() => animateCta(1)}
+              android_ripple={{ color: 'rgba(255,255,255,0.18)' }}
               style={[
-                styles.heroActionCard,
-                {
-                  backgroundColor: palette.success,
-                  borderColor: palette.gold,
-                  shadowColor: palette.shadow,
-                },
+                styles.primaryCta,
+                { backgroundColor: palette.success, shadowColor: palette.shadow },
               ]}
             >
               <Animated.View
                 pointerEvents="none"
                 style={[
-                  styles.heroSheen,
-                  { transform: [{ translateX: sheenTranslate }, { rotate: '22deg' }] },
+                  styles.ctaSheen,
+                  { transform: [{ translateX: sheenTranslate }, { rotate: '20deg' }] },
                 ]}
               />
-              <View style={[styles.heroDecorCircle, { backgroundColor: palette.goldLight }]} />
-              <View style={styles.heroCardTop}>
-                <View style={[styles.heroIconWrap, { borderColor: 'rgba(247, 212, 105, 0.55)' }]}>
-                  <MaterialCommunityIcons name="file-plus-outline" size={28} color={palette.goldLight} />
+              <View style={styles.ctaLeft}>
+                <View style={styles.ctaIconWrap}>
+                  <MaterialCommunityIcons name="plus" size={22} color="#FFFFFF" />
                 </View>
-                <View style={[styles.heroBadge, { backgroundColor: palette.goldLight }]}>
-                  <Text style={styles.heroBadgeText}>NEW ENTRY</Text>
-                  <MaterialCommunityIcons name="arrow-right" size={14} color="#081F3A" />
+                <View>
+                  <Text style={styles.ctaTitle}>Create New Tuple</Text>
+                  <Text style={styles.ctaSub}>New bill, weight calculation & PDF</Text>
                 </View>
               </View>
-
-              <Text style={styles.heroActionTitle}>Create New Tuple</Text>
-              <Text style={styles.heroActionSub}>
-                Enter particulars, calculate weights & rates, add expenses, farmer cutting & share PDF
-              </Text>
+              <MaterialCommunityIcons name="arrow-right" size={20} color="#FFFFFF" />
             </Pressable>
           </Animated.View>
         </FadeSlideIn>
 
-        {/* 2-Column Bento Row: Bill History + Customer Accounts */}
-        <View style={styles.bentoRow}>
-          <BentoCard
-            compact
-            title="Bill History"
-            subtitle="Search, view, delete & share bills"
-            icon="history"
-            accentColor={palette.accent}
-            accentSoft={palette.infoSoft}
-            delay={120}
-            onPress={() => navigation.navigate('BillHistory')}
-          />
-          <View style={{ width: 12 }} />
-          <BentoCard
-            compact
-            title="Customer Accounts"
-            subtitle="Balances, payments & history"
-            icon="account-group-outline"
-            accentColor={palette.gold}
-            accentSoft={palette.goldSoft}
-            delay={180}
-            onPress={() => navigation.navigate('Customers')}
-          />
-        </View>
+        {/* Single Clean White Card (Flat List Layout) */}
+        <FadeSlideIn delay={90} offsetY={12} scaleFrom={0.99}>
+          <View
+            style={[
+              styles.menuCard,
+              {
+                backgroundColor: palette.surface,
+                borderColor: palette.cardBorder,
+                shadowColor: palette.shadow,
+              },
+            ]}
+          >
+            <View style={[styles.cardHeader, { borderBottomColor: palette.cardBorder }]}>
+              <Text style={[styles.cardHeaderLabel, { color: palette.textSecondary }]}>
+                ACCOUNTS & RECORDS
+              </Text>
+              <View style={[styles.roleTag, { backgroundColor: palette.surfaceVariant }]}>
+                <Text style={[styles.roleTagText, { color: palette.primary }]}>
+                  {isAdmin ? 'ADMIN' : 'STAFF'}
+                </Text>
+              </View>
+            </View>
 
-        {/* 2-Column Bento Row: Expenses + Log History */}
-        <View style={styles.bentoRow}>
-          <BentoCard
-            compact
-            title="Expenses"
-            subtitle="Ice, packing, gumasta & vehicle"
-            icon="cash-minus"
-            accentColor={palette.warning}
-            accentSoft={palette.warningSoft}
-            delay={240}
-            onPress={() => navigation.navigate('ExpensesOverview')}
-          />
-          <View style={{ width: 12 }} />
-          <BentoCard
-            compact
-            title="Log History"
-            subtitle="Track who made every change"
-            icon="clipboard-text-clock-outline"
-            accentColor={palette.primary}
-            accentSoft={palette.surfaceVariant}
-            delay={290}
-            onPress={() => navigation.navigate('LogHistory')}
-          />
-        </View>
+            <MenuRow
+              title="Bill History"
+              subtitle="Search, view, delete & share bills"
+              icon="history"
+              iconColor={palette.accent}
+              iconBg={palette.infoSoft}
+              delay={120}
+              onPress={() => navigation.navigate('BillHistory')}
+            />
+            <MenuRow
+              title="Customer Accounts"
+              subtitle="Balances, payments & transaction history"
+              icon="account-group-outline"
+              iconColor={palette.primary}
+              iconBg={palette.surfaceVariant}
+              delay={155}
+              onPress={() => navigation.navigate('Customers')}
+            />
+            <MenuRow
+              title="Expenses"
+              subtitle="Ice, packing boys, gumasta & vehicle"
+              icon="cash-minus"
+              iconColor={palette.warning}
+              iconBg={palette.warningSoft}
+              delay={190}
+              onPress={() => navigation.navigate('ExpensesOverview')}
+            />
+            <MenuRow
+              title="Log History"
+              subtitle="Track who created or edited records"
+              icon="clipboard-text-clock-outline"
+              iconColor={palette.success}
+              iconBg={palette.successSoft}
+              delay={225}
+              isLast
+              onPress={() => navigation.navigate('LogHistory')}
+            />
+          </View>
+        </FadeSlideIn>
       </ScrollView>
 
       <Portal>
@@ -573,258 +473,164 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  heroHeader: {
-    paddingHorizontal: 18,
-    paddingTop: 10,
-    paddingBottom: 16,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  orbOne: {
-    position: 'absolute',
-    width: 170,
-    height: 170,
-    borderRadius: 85,
-    right: -45,
-    top: -65,
-    opacity: 0.16,
-  },
-  orbTwo: {
-    position: 'absolute',
-    width: 110,
-    height: 110,
-    borderRadius: 55,
-    left: -35,
-    bottom: -45,
-    opacity: 0.1,
-  },
-  headerRow: {
+  topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
-  brandRow: { flexDirection: 'row', alignItems: 'center', flex: 1, paddingRight: 8 },
-  crestOuter: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    borderWidth: 2,
-    backgroundColor: '#141414',
-    overflow: 'hidden',
+  brandRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-    elevation: 4,
+    flex: 1,
+    paddingRight: 8,
   },
-  crestImg: { width: '100%', height: '100%' },
-  headerAppName: {
-    color: '#FFFFFF',
-    fontSize: 22,
-    fontFamily: FONT.display,
-    letterSpacing: 0.2,
-  },
-  headerSubtitle: {
-    fontSize: 10.5,
-    fontFamily: FONT.extraBold,
-    letterSpacing: 1.4,
-    marginTop: 2,
-  },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  glassIconBtn: {
-    width: 36,
-    height: 36,
+  logoFrame: {
+    width: 42,
+    height: 42,
     borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.09)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  greetingBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.12)',
-  },
-  welcomeLabel: {
-    fontSize: 16,
-    letterSpacing: 0.2,
-  },
-  welcomePrefix: {
-    color: 'rgba(255, 255, 255, 0.84)',
-    fontSize: 14,
-    fontFamily: FONT.medium,
-  },
-  welcomeName: {
-    fontSize: 17,
-    fontFamily: FONT.display,
-    letterSpacing: 0.2,
-  },
-  rolePill: {
-    borderWidth: 1,
-    backgroundColor: 'rgba(200, 157, 60, 0.14)',
-    borderRadius: 20,
-    paddingHorizontal: 11,
-    paddingVertical: 4,
-  },
-  rolePillText: { fontSize: 10, fontFamily: FONT.extraBold, letterSpacing: 1 },
-  tealTrim: { height: 2, width: '100%', opacity: 0.9 },
-  goldTrim: { height: 2.5, width: '100%' },
-  body: { flex: 1 },
-  scrollContent: { padding: 18, paddingTop: 18, paddingBottom: 34, maxWidth: 680, width: '100%', alignSelf: 'center' },
-  heroActionCard: {
-    borderRadius: 22,
-    borderWidth: 1.5,
-    padding: 20,
-    marginBottom: 14,
+    backgroundColor: '#FFFFFF',
     overflow: 'hidden',
-    position: 'relative',
-    elevation: 5,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-  },
-  heroSheen: {
-    position: 'absolute',
-    top: -40,
-    bottom: -40,
-    width: 72,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-  },
-  heroDecorCircle: {
-    position: 'absolute',
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    right: -38,
-    bottom: -48,
-    opacity: 0.18,
-  },
-  heroCardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14,
-  },
-  heroIconWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    backgroundColor: 'rgba(200, 157, 60, 0.18)',
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    marginRight: 11,
   },
-  heroBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-  },
-  heroBadgeText: {
-    color: '#051626',
-    fontSize: 10.5,
-    fontFamily: FONT.extraBold,
-    letterSpacing: 0.8,
-  },
-  heroActionTitle: {
+  logoImg: { width: '100%', height: '100%' },
+  brandTitle: {
     color: '#FFFFFF',
-    fontSize: 22.5,
+    fontSize: 19,
     fontFamily: FONT.display,
     letterSpacing: 0.2,
   },
-  heroActionSub: {
-    color: 'rgba(255,255,255,0.88)',
-    fontSize: 13,
+  brandWelcome: {
+    fontSize: 12.5,
     fontFamily: FONT.medium,
-    lineHeight: 19,
-    marginTop: 5,
+    marginTop: 1,
   },
-  bentoRow: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    marginBottom: 12,
-  },
-  bentoHalf: {
-    flex: 1,
-  },
-  compactCard: {
-    flex: 1,
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 15,
-    justifyContent: 'space-between',
-    minHeight: 136,
-    elevation: 2,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-  },
-  compactTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  wideCard: {
+  headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 18,
-    borderWidth: 1,
+  },
+  iconBtn: {
+    margin: 0,
+  },
+  body: { flex: 1 },
+  scrollContent: {
     padding: 16,
-    marginBottom: 14,
-    elevation: 2,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-  },
-  wideLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  bentoIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  miniArrow: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 24,
-    borderWidth: 1,
-    paddingVertical: 9,
-    paddingHorizontal: 14,
-    marginTop: 4,
-  },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 8,
+    paddingBottom: 28,
+    maxWidth: 640,
+    width: '100%',
+    alignSelf: 'center',
   },
   syncBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 14,
+    gap: 10,
     borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    borderRadius: 12,
+    padding: 12,
     marginBottom: 14,
+  },
+  primaryCta: {
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginBottom: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    overflow: 'hidden',
+    position: 'relative',
+    elevation: 2,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+  },
+  ctaSheen: {
+    position: 'absolute',
+    top: -30,
+    bottom: -30,
+    width: 64,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  ctaLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  ctaIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ctaTitle: {
+    color: '#FFFFFF',
+    fontSize: 16.5,
+    fontFamily: FONT.bold,
+  },
+  ctaSub: {
+    color: 'rgba(255,255,255,0.86)',
+    fontSize: 12,
+    fontFamily: FONT.medium,
+    marginTop: 1,
+  },
+  menuCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden',
+    elevation: 1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  cardHeaderLabel: {
+    fontSize: 11.5,
+    fontFamily: FONT.bold,
+    letterSpacing: 0.9,
+  },
+  roleTag: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  roleTagText: {
+    fontSize: 10,
+    fontFamily: FONT.extraBold,
+    letterSpacing: 0.6,
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 13,
+  },
+  rowIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowTitle: {
+    fontSize: 15.5,
+    fontFamily: FONT.bold,
+  },
+  rowSubtitle: {
+    fontSize: 12.5,
+    fontFamily: FONT.regular,
+    marginTop: 1,
   },
 });
