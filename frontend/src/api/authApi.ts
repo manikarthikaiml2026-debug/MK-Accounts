@@ -6,6 +6,17 @@ export interface AuthPayload {
   user: AuthUser;
 }
 
+export interface ManagedUser {
+  id: string;
+  name: string;
+  email?: string;
+  phone?: string;
+  role: UserRole;
+  isActive: boolean;
+  lastLoginAt?: string;
+  createdAt?: string;
+}
+
 export const authApi = {
   async status(): Promise<{ needsSetup: boolean }> {
     const res = await apiClient.get<ApiResponse<{ needsSetup: boolean }>>('/auth/status');
@@ -41,5 +52,18 @@ export const authApi = {
   }): Promise<{ user: AuthUser }> {
     const res = await apiClient.post<ApiResponse<{ user: AuthUser }>>('/auth/register', payload);
     return res.data.data;
+  },
+
+  async listUsers(): Promise<ManagedUser[]> {
+    const res = await apiClient.get<ApiResponse<{ users: ManagedUser[] }>>('/auth/users');
+    return res.data.data.users;
+  },
+
+  async forceSignOutUser(id: string): Promise<void> {
+    await apiClient.post(`/auth/users/${id}/signout`);
+  },
+
+  async deleteUser(id: string): Promise<void> {
+    await apiClient.delete(`/auth/users/${id}`);
   },
 };

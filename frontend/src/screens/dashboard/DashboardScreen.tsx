@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Dialog, IconButton, Portal, SegmentedButtons, Snackbar, Text, TextInput } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { authApi } from '../../api/authApi';
+import { authApi, type ManagedUser } from '../../api/authApi';
 import { getApiErrorMessage } from '../../api/client';
 import { customersApi } from '../../api/customersApi';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -109,6 +109,11 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
   const [newRole, setNewRole] = useState<UserRole>('staff');
   const [newUserError, setNewUserError] = useState('');
   const [creatingUser, setCreatingUser] = useState(false);
+  const [userModalTab, setUserModalTab] = useState<'add' | 'manage'>('add');
+  const [managedUsers, setManagedUsers] = useState<ManagedUser[]>([]);
+  const [loadingUsers, setLoadingUsers] = useState(false);
+  const [userBusyId, setUserBusyId] = useState<string | null>(null);
+  const [deleteUserTarget, setDeleteUserTarget] = useState<ManagedUser | null>(null);
 
   const ctaScale = useRef(new Animated.Value(1)).current;
   const sheenAnim = useRef(new Animated.Value(0)).current;
@@ -240,10 +245,53 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
       setNewPassword('');
       setAddUserVisible(false);
       setSnackMsg(`Login created! Share "${loginId}" and password with your client.`);
+      void loadManagedUsers();
     } catch (err) {
       setNewUserError(getApiErrorMessage(err));
     } finally {
       setCreatingUser(false);
+    }
+  };
+
+  const loadManagedUsers = async () => {
+    if (!isAdmin) return;
+    setLoadingUsers(true);
+    try {
+      const list = await authApi.listUsers();
+      setManagedUsers(list);
+    } catch (err) {
+      setNewUserError(getApiErrorMessage(err));
+    } finally {
+      setLoadingUsers(false);
+    }
+  };
+
+  const handleForceSignOut = async (target: ManagedUser) => {
+    setUserBusyId(target.id);
+    setNewUserError('');
+    try {
+      await authApi.forceSignOutUser(target.id);
+      setSnackMsg(`${target.name} has been signed out from all devices.`);
+    } catch (err) {
+      setNewUserError(getApiErrorMessage(err));
+    } finally {
+      setUserBusyId(null);
+    }
+  };
+
+  const handleDeleteManagedUser = async () => {
+    if (!deleteUserTarget) return;
+    setUserBusyId(deleteUserTarget.id);
+    setNewUserError('');
+    try {
+      await authApi.deleteUser(deleteUserTarget.id);
+      setManagedUsers((prev) => prev.filter((u) => u.id !== deleteUserTarget.id));
+      setSnackMsg(`Deleted user "${deleteUserTarget.name}".`);
+      setDeleteUserTarget(null);
+    } catch (err) {
+      setNewUserError(getApiErrorMessage(err));
+    } finally {
+      setUserBusyId(null);
     }
   };
 
@@ -293,7 +341,9 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
               style={styles.iconBtn}
               onPress={() => {
                 setNewUserError('');
+                setUserModalTab('add');
                 setAddUserVisible(true);
+                void loadManagedUsers();
               }}
             />
           ) : null}
@@ -463,56 +513,138 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
             alignSelf: 'center',
           }}
         >
-          <Dialog.Title>Add Staff / Client Login</Dialog.Title>
+          <Dialog.Title>Manage Staff & Logins</Dialog.Title>
           <Dialog.Content>
-            <Text variant="bodySmall" style={{ color: palette.textSecondary, marginBottom: 10 }}>
-              Add username, mobile number & password. All bills and edits made by this user will be recorded in Log History.
-            </Text>
-            <TextInput
-              mode="outlined"
-              dense
-              label="Username / Full Name *"
-              value={newName}
-              onChangeText={setNewName}
-              style={{ marginBottom: 8 }}
-            />
-            <TextInput
-              mode="outlined"
-              dense
-              label="Mobile Number *"
-              value={newPhone}
-              onChangeText={setNewPhone}
-              keyboardType="phone-pad"
-              style={{ marginBottom: 8 }}
-            />
-            <TextInput
-              mode="outlined"
-              dense
-              label="Password * (min 6 chars)"
-              value={newPassword}
-              onChangeText={setNewPassword}
-              autoCapitalize="none"
-              style={{ marginBottom: 8 }}
-            />
-            <TextInput
-              mode="outlined"
-              dense
-              label="Email ID (Optional)"
-              value={newEmail}
-              onChangeText={setNewEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              style={{ marginBottom: 10 }}
-            />
             <SegmentedButtons
-              value={newRole}
-              onValueChange={(v) => setNewRole(v as UserRole)}
+              value={userModalTab}
+              onValueChange={(v) => {
+                const next = v as 'add' | 'manage';
+                setUserModalTab(next);
+                setNewUserError('');
+                if (next === 'manage') void loadManagedUsers();
+              }}
               density="small"
+              style={{ marginBottom: 12 }}
               buttons={[
-                { value: 'staff', label: 'Staff / Client' },
-                { value: 'admin', label: 'Admin' },
+                { value: 'add', label: 'Add Login' },
+                { value: 'manage', label: `Users (${managedUsers.length})` },
               ]}
             />
+
+            {userModalTab === 'add' ? (
+              <>
+                <Text variant="bodySmall" style={{ color: palette.textSecondary, marginBottom: 10 }}>
+                  Add username, mobile number & password. All bills and edits made by this user will be recorded in Log History.
+                </Text>
+                <TextInput
+                  mode="outlined"
+                  dense
+                  label="Username / Full Name *"
+                  value={newName}
+                  onChangeText={setNewName}
+                  style={{ marginBottom: 8 }}
+                />
+                <TextInput
+                  mode="outlined"
+                  dense
+                  label="Mobile Number *"
+                  value={newPhone}
+                  onChangeText={setNewPhone}
+                  keyboardType="phone-pad"
+                  style={{ marginBottom: 8 }}
+                />
+                <TextInput
+                  mode="outlined"
+                  dense
+                  label="Password * (min 6 chars)"
+                  value={newPassword}
+                  onChangeText={setNewPassword}
+                  autoCapitalize="none"
+                  style={{ marginBottom: 8 }}
+                />
+                <TextInput
+                  mode="outlined"
+                  dense
+                  label="Email ID (Optional)"
+                  value={newEmail}
+                  onChangeText={setNewEmail}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  style={{ marginBottom: 10 }}
+                />
+                <SegmentedButtons
+                  value={newRole}
+                  onValueChange={(v) => setNewRole(v as UserRole)}
+                  density="small"
+                  buttons={[
+                    { value: 'staff', label: 'Staff / Client' },
+                    { value: 'admin', label: 'Admin' },
+                  ]}
+                />
+              </>
+            ) : (
+              <ScrollView style={{ maxHeight: 280 }}>
+                {loadingUsers ? (
+                  <Text variant="bodySmall" style={{ color: palette.textSecondary, paddingVertical: 16 }}>
+                    Loading users...
+                  </Text>
+                ) : managedUsers.length === 0 ? (
+                  <Text variant="bodySmall" style={{ color: palette.textSecondary, paddingVertical: 16 }}>
+                    No users found.
+                  </Text>
+                ) : (
+                  managedUsers.map((u) => {
+                    const isSelf = u.id === user?.id;
+                    const busyRow = userBusyId === u.id;
+                    return (
+                      <View
+                        key={u.id}
+                        style={{
+                          paddingVertical: 10,
+                          borderBottomWidth: 1,
+                          borderBottomColor: palette.cardBorder,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                        }}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontWeight: '700', color: palette.textPrimary, fontSize: 13.5 }}>
+                            {u.name} {isSelf ? '(You)' : ''}
+                          </Text>
+                          <Text style={{ fontSize: 11.5, color: palette.textSecondary }}>
+                            {u.phone || u.email || 'No contact'} · {u.role.toUpperCase()}
+                          </Text>
+                        </View>
+                        {!isSelf ? (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                            <Button
+                              compact
+                              mode="outlined"
+                              disabled={busyRow}
+                              onPress={() => void handleForceSignOut(u)}
+                              style={{ borderRadius: 8 }}
+                            >
+                              Sign Out
+                            </Button>
+                            <IconButton
+                              icon="delete-outline"
+                              iconColor={palette.danger}
+                              size={19}
+                              disabled={busyRow}
+                              style={{ margin: 0 }}
+                              onPress={() => setDeleteUserTarget(u)}
+                            />
+                          </View>
+                        ) : null}
+                      </View>
+                    );
+                  })
+                )}
+              </ScrollView>
+            )}
+
             {newUserError ? (
               <Text variant="bodySmall" style={{ color: palette.danger, marginTop: 8 }}>
                 {newUserError}
@@ -520,18 +652,35 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
             ) : null}
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setAddUserVisible(false)}>Cancel</Button>
-            <Button
-              mode="contained"
-              loading={creatingUser}
-              disabled={creatingUser}
-              onPress={() => void handleCreateClientLogin()}
-            >
-              Create Login
-            </Button>
+            <Button onPress={() => setAddUserVisible(false)}>Close</Button>
+            {userModalTab === 'add' ? (
+              <Button
+                mode="contained"
+                loading={creatingUser}
+                disabled={creatingUser}
+                onPress={() => void handleCreateClientLogin()}
+              >
+                Create Login
+              </Button>
+            ) : null}
           </Dialog.Actions>
         </Dialog>
       </Portal>
+
+      <ConfirmDialog
+        visible={!!deleteUserTarget}
+        title={`Delete ${deleteUserTarget?.name ?? 'User'}?`}
+        message={
+          deleteUserTarget
+            ? `This will permanently delete "${deleteUserTarget.name}"'s login so they can no longer sign in.`
+            : ''
+        }
+        confirmLabel={userBusyId ? 'Deleting...' : 'Delete User'}
+        destructive
+        requireConfirmationText="DELETE"
+        onCancel={() => !userBusyId && setDeleteUserTarget(null)}
+        onConfirm={() => void handleDeleteManagedUser()}
+      />
 
       <ConfirmDialog
         visible={logoutDialogVisible}

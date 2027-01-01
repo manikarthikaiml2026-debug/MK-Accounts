@@ -19,14 +19,19 @@ export interface AuthRequest extends Request {
 interface JwtPayload {
   sub: string;
   role: UserRole;
+  tv?: number;
 }
 
 // Short 60s in-memory cache per warm serverless instance to eliminate a redundant Atlas round-trip on every API call
-const userCacheMap = new Map<string, { user: AuthUser; expiresAt: number }>();
+const userCacheMap = new Map<string, { user: AuthUser; tokenVersion: number; expiresAt: number }>();
 const USER_CACHE_TTL_MS = 60_000;
 
-export function signToken(userId: string, role: UserRole): string {
-  return jwt.sign({ sub: userId, role }, env.JWT_SECRET, {
+export function invalidateUserCache(userId: string): void {
+  userCacheMap.delete(userId);
+}
+
+export function signToken(userId: string, role: UserRole, tokenVersion = 0): string {
+  return jwt.sign({ sub: userId, role, tv: tokenVersion }, env.JWT_SECRET, {
     expiresIn: env.JWT_EXPIRES_IN as jwt.SignOptions['expiresIn'],
   });
 }
@@ -44,10 +49,14 @@ export async function authenticate(req: AuthRequest, _res: Response, next: NextF
     }
 
     const decoded = jwt.verify(token, env.JWT_SECRET) as JwtPayload;
+    const tokenTv = decoded.tv ?? 0;
     const now = Date.now();
     const cached = userCacheMap.get(decoded.sub);
 
     if (cached && cached.expiresAt > now) {
+      if (cached.tokenVersion !== tokenTv) {
+        throw new AppError('Session was signed out by admin. Please log in again.', 401, 'TOKEN_REVOKED');
+      }
       req.user = cached.user;
       next();
       return;
@@ -60,6 +69,12 @@ export async function authenticate(req: AuthRequest, _res: Response, next: NextF
       throw new AppError('Account not found or deactivated.', 401, 'AUTH_INVALID');
     }
 
+    const currentTv = user.tokenVersion ?? 0;
+    if (currentTv !== tokenTv) {
+      userCacheMap.delete(decoded.sub);
+      throw new AppError('Session was signed out by admin. Please log in again.', 401, 'TOKEN_REVOKED');
+    }
+
     const authUser: AuthUser = {
       id: user._id.toString(),
       name: user.name,
@@ -67,7 +82,11 @@ export async function authenticate(req: AuthRequest, _res: Response, next: NextF
       phone: user.phone,
       role: user.role,
     };
-    userCacheMap.set(decoded.sub, { user: authUser, expiresAt: now + USER_CACHE_TTL_MS });
+    userCacheMap.set(decoded.sub, {
+      user: authUser,
+      tokenVersion: currentTv,
+      expiresAt: now + USER_CACHE_TTL_MS,
+    });
     req.user = authUser;
 
     next();

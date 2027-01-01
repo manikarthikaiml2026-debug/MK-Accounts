@@ -1,8 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import {
+  deleteUser,
+  forceSignOutUser,
   getAuthStatus,
   setupInitialAdmin,
+  listUsers,
   login,
   registerUser,
   getMe,
@@ -51,6 +54,9 @@ router.get('/status', getAuthStatus);
 router.post('/setup', authLimiter, validate(setupSchema), setupInitialAdmin);
 router.post('/login', authLimiter, validate(loginSchema), login);
 router.post('/register', authenticate, requireRole('admin'), validate(registerSchema), registerUser);
+router.get('/users', authenticate, requireRole('admin'), listUsers);
+router.post('/users/:id/signout', authenticate, requireRole('admin'), forceSignOutUser);
+router.delete('/users/:id', authenticate, requireRole('admin'), deleteUser);
 router.get('/me', authenticate, getMe);
 
 export default router;
