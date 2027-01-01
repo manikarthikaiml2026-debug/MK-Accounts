@@ -21,9 +21,9 @@ function expenseSigned(paise: number, t: ExpenseTreatment): string {
 }
 
 /**
- * Clean, company-grade Share Details card (440pt -> captured at 1440px PNG).
- * Combines Particulars & Weight/Rate Calculation into one crystal-clear table,
- * followed by Expenses and Account Summary so every detail is readable at a glance.
+ * High-clarity, compact visual statement card (420pt -> captured at 1440px wide PNG).
+ * Maintains the exact compact calculation structure with larger, sharper typography
+ * and clean contrast so every number stays crystal clear on WhatsApp.
  */
 export const TransactionShareCard = React.forwardRef<View, Props>(({ data }, ref) => {
   const { bill, items, calculation, expenses, accountSummary, business } = data;
@@ -32,247 +32,245 @@ export const TransactionShareCard = React.forwardRef<View, Props>(({ data }, ref
 
   const farmerCuttingPaise = Math.max(0, bill.farmerCuttingPaise || 0);
   const todayAmt = accountSummary.billAmountPaise || bill.finalTransactionAmountPaise;
+  const subtotalBeforeCutting = todayAmt + farmerCuttingPaise;
   const totalBalance = accountSummary.openingBalancePaise + todayAmt;
   const remainingBalance = totalBalance - accountSummary.paymentsReceivedPaise;
 
-  // Merge particulars boxes with calc rows by index/name for a single clear table
-  const tableRows =
-    calcRows.length > 0
-      ? calcRows.map((r, i) => ({
-          key: r._id || String(i),
-          name: r.particulars,
-          boxes: items[i]?.boxes ?? 0,
-          gross: r.grossWeight,
-          net: r.netWeight,
-          rate: r.ratePaise,
-          amount: r.amountPaise,
-        }))
-      : items.map((it, i) => ({
-          key: it._id || String(i),
-          name: it.particulars,
-          boxes: it.boxes,
-          gross: it.totalWeight,
-          net: it.totalWeight,
-          rate: 0,
-          amount: 0,
-        }));
-
   return (
     <View ref={ref} collapsable={false} style={styles.card}>
-      {/* Clean Company Header */}
+      {/* Compact Royal Navy Header */}
       <View style={styles.header}>
+        <View style={styles.topMeta}>
+          <Text style={styles.metaTxt}>GSTIN: {business.gstin || '37AQFPM9201L1ZK'}</Text>
+          <Text style={styles.metaTxt}>
+            {business.contactPhone ? `Mob: ${business.contactPhone}` : `Bill #${bill.billNumber}`}
+          </Text>
+        </View>
         <View style={styles.brandRow}>
-          <View style={styles.logoBox}>
+          <View style={styles.logoCircle}>
             <Image source={APP_LOGO} style={styles.logoImg} resizeMode="cover" fadeDuration={0} />
           </View>
-          <View style={{ flex: 1 }}>
+          <View>
             <Text style={styles.brandName} numberOfLines={1}>
               {business.businessName.toUpperCase()}
             </Text>
-            <Text style={styles.brandMeta}>
-              GSTIN: {business.gstin || '37AQFPM9201L1ZK'}
-              {business.contactPhone ? `  •  Mob: ${business.contactPhone}` : ''}
-            </Text>
-          </View>
-          <View style={styles.billTag}>
-            <Text style={styles.billTagTxt}>BILL #{bill.billNumber}</Text>
+            <Text style={styles.brandSub}>BILL OF SUPPLY • ACCOUNT STATEMENT</Text>
           </View>
         </View>
       </View>
-
-      {/* Customer & Vehicle Strip */}
-      <View style={styles.infoGrid}>
-        <View style={styles.infoCell}>
-          <Text style={styles.infoLabel}>CUSTOMER</Text>
-          <Text style={styles.infoVal} numberOfLines={1}>
-            {bill.customerNameSnapshot}
-          </Text>
-        </View>
-        <View style={styles.infoCell}>
-          <Text style={styles.infoLabel}>DATE</Text>
-          <Text style={styles.infoVal}>{formatDisplayDate(bill.billDate)}</Text>
-        </View>
-        <View style={styles.infoCell}>
-          <Text style={styles.infoLabel}>VEHICLE</Text>
-          <Text style={styles.infoVal} numberOfLines={1}>
-            {bill.vehicleNumber || '-'}
-          </Text>
-        </View>
-      </View>
+      <View style={styles.goldLine} />
 
       <View style={styles.body}>
-        {/* Single Clear Items & Calculation Table */}
-        <Text style={styles.sectionTitle}>ITEMS & WEIGHT CALCULATION</Text>
-        <View style={styles.table}>
-          <View style={styles.thRow}>
-            <Text style={[styles.th, { flex: 1.9 }]}>Particulars</Text>
-            <Text style={[styles.th, styles.right, { flex: 0.7 }]}>Box</Text>
-            <Text style={[styles.th, styles.right, { flex: 1.05 }]}>Net kg</Text>
-            <Text style={[styles.th, styles.right, { flex: 0.95 }]}>Rate</Text>
-            <Text style={[styles.th, styles.right, { flex: 1.35 }]}>Amount</Text>
+        {/* BILL DETAILS */}
+        <SectionHeader title="BILL DETAILS" />
+        <View style={styles.detailBox}>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailBold}>Bill #{bill.billNumber}</Text>
+            <Text style={styles.detailBold}>{formatDisplayDate(bill.billDate)}</Text>
           </View>
-
-          {tableRows.length === 0 ? (
-            <View style={styles.tr}>
-              <Text style={styles.muted}>No items</Text>
-            </View>
-          ) : (
-            tableRows.map((row, idx) => (
-              <View key={row.key} style={[styles.tr, idx % 2 === 1 && styles.trAlt]}>
-                <View style={{ flex: 1.9, paddingRight: 4 }}>
-                  <Text style={styles.tdBold} numberOfLines={1}>
-                    {idx + 1}. {row.name}
-                  </Text>
-                  <Text style={styles.tdSub}>Gross: {row.gross.toFixed(1)} kg</Text>
-                </View>
-                <Text style={[styles.td, styles.right, { flex: 0.7 }]}>
-                  {row.boxes > 0 ? row.boxes : '-'}
-                </Text>
-                <Text style={[styles.td, styles.right, { flex: 1.05 }]}>
-                  {row.net.toFixed(1)}
-                </Text>
-                <Text style={[styles.td, styles.right, { flex: 0.95 }]}>
-                  {row.rate > 0 ? formatINR(row.rate) : '-'}
-                </Text>
-                <Text style={[styles.tdBold, styles.right, { flex: 1.35 }]}>
-                  {row.amount > 0 ? formatINR(row.amount) : '-'}
-                </Text>
-              </View>
-            ))
-          )}
-
-          <View style={styles.tfoot}>
-            <Text style={[styles.tfootTxt, { flex: 1.9 }]}>
-              Total ({bill.totalBoxes} Boxes)
+          <View style={[styles.detailRow, { marginTop: 2 }]}>
+            <Text style={styles.detailSub} numberOfLines={1}>
+              To: {bill.customerNameSnapshot}
             </Text>
-            <Text style={[styles.tfootTxt, styles.right, { flex: 1.75 }]}>
-              {calculation ? `${calculation.totalNetWeight.toFixed(1)} kg` : `${bill.totalGrossWeight.toFixed(1)} kg`}
-            </Text>
-            <Text style={[styles.tfootTxt, styles.right, { flex: 2.3 }]}>
-              {formatINR(bill.productAmountPaise)}
+            <Text style={styles.detailSub} numberOfLines={1}>
+              Vehicle: {bill.vehicleNumber}
             </Text>
           </View>
         </View>
 
-        {/* Expenses */}
-        {visibleExpenses.length > 0 ? (
-          <>
-            <Text style={[styles.sectionTitle, { marginTop: 12 }]}>EXPENSES</Text>
-            <View style={styles.box}>
-              {visibleExpenses.map((e, i) => {
-                const detail =
-                  e.quantity && e.ratePaise ? ` (${e.quantity} × ${formatINR(e.ratePaise)})` : '';
-                return (
-                  <View key={e._id || i} style={[styles.kvRow, i > 0 && styles.kvBorder]}>
-                    <Text style={styles.kvKey}>
-                      {e.name}
-                      {detail}
-                    </Text>
-                    <Text style={styles.kvVal}>{formatINR(e.amountPaise)}</Text>
-                  </View>
-                );
-              })}
-              <View style={[styles.kvRow, styles.kvTotal]}>
-                <Text style={styles.kvTotalKey}>Total Expenses</Text>
-                <Text style={styles.kvTotalVal}>{formatINR(bill.totalExpensesPaise)}</Text>
-              </View>
+        {/* PARTICULARS */}
+        <SectionHeader title="PARTICULARS" />
+        {items.length === 0 ? (
+          <View style={styles.line}>
+            <Text style={styles.muted}>No particulars</Text>
+          </View>
+        ) : (
+          items.map((it, i) => (
+            <View key={it._id || i} style={[styles.line, i % 2 === 1 && styles.lineAlt]}>
+              <Text style={styles.lineLeft} numberOfLines={1}>
+                {it.serialNumber}. {it.particulars}
+                {it.boxes > 0 ? ` (${it.boxes} bx)` : ''}
+              </Text>
+              <Text style={styles.lineRight}>{it.totalWeight.toFixed(1)} kg</Text>
             </View>
-          </>
-        ) : null}
+          ))
+        )}
+        <View style={styles.subtotal}>
+          <Text style={styles.subtotalTxt}>Total Boxes: {bill.totalBoxes}</Text>
+          <Text style={styles.subtotalTxt}>{bill.totalGrossWeight.toFixed(1)} kg</Text>
+        </View>
 
-        {/* Clear Account Summary */}
-        <Text style={[styles.sectionTitle, { marginTop: 12 }]}>ACCOUNT SUMMARY</Text>
-        <View style={styles.box}>
-          <View style={styles.kvRow}>
-            <Text style={styles.kvKey}>Product Amount</Text>
-            <Text style={styles.kvVal}>{formatINR(bill.productAmountPaise)}</Text>
+        {/* WEIGHT & AMOUNT CALCULATION */}
+        <SectionHeader title="WEIGHT & AMOUNT CALCULATION" />
+        {calcRows.length === 0 ? (
+          <View style={styles.line}>
+            <Text style={styles.muted}>Calculation pending</Text>
           </View>
-          <View style={[styles.kvRow, styles.kvBorder]}>
-            <Text style={styles.kvKey}>{expenseLabel(bill.expenseTreatment)}</Text>
-            <Text style={styles.kvVal}>
-              {expenseSigned(bill.totalExpensesPaise, bill.expenseTreatment)}
-            </Text>
+        ) : (
+          calcRows.map((r, i) => (
+            <View key={r._id || i} style={[styles.line, i % 2 === 1 && styles.lineAlt]}>
+              <Text style={styles.lineLeft} numberOfLines={2}>
+                <Text style={styles.itemTitle}>{r.particulars}</Text>
+                {' '}({r.grossWeight.toFixed(1)} − {r.deductionPercent}% = {r.netWeight.toFixed(1)} kg ×{' '}
+                {formatINR(r.ratePaise)})
+              </Text>
+              <Text style={styles.lineRight}>{formatINR(r.amountPaise)}</Text>
+            </View>
+          ))
+        )}
+        <View style={styles.subtotal}>
+          <Text style={styles.subtotalTxt}>Product Amount</Text>
+          <Text style={styles.subtotalTxt}>{formatINR(bill.productAmountPaise)}</Text>
+        </View>
+
+        {/* EXPENSES */}
+        <SectionHeader title="EXPENSES" />
+        {visibleExpenses.length === 0 ? (
+          <View style={styles.line}>
+            <Text style={styles.muted}>No expenses</Text>
           </View>
-          {farmerCuttingPaise > 0 ? (
-            <View style={[styles.kvRow, styles.kvBorder]}>
-              <Text style={[styles.kvKey, { color: '#B45309' }]}>Less: Farmer Cutting</Text>
-              <Text style={[styles.kvVal, { color: '#B45309' }]}>
+        ) : (
+          visibleExpenses.map((e, i) => {
+            const detail =
+              e.quantity && e.ratePaise ? ` (${e.quantity} × ${formatINR(e.ratePaise)})` : '';
+            return (
+              <View key={e._id || i} style={[styles.line, i % 2 === 1 && styles.lineAlt]}>
+                <Text style={styles.lineLeft} numberOfLines={1}>
+                  {e.name}
+                  {detail}
+                </Text>
+                <Text style={styles.lineRight}>{formatINR(e.amountPaise)}</Text>
+              </View>
+            );
+          })
+        )}
+        <View style={styles.subtotal}>
+          <Text style={styles.subtotalTxt}>Total Expenses</Text>
+          <Text style={styles.subtotalTxt}>{formatINR(bill.totalExpensesPaise)}</Text>
+        </View>
+
+        {/* ACCOUNT & BALANCE SUMMARY */}
+        <SectionHeader title="ACCOUNT & BALANCE SUMMARY" />
+        <View style={styles.line}>
+          <Text style={styles.lineLeft}>Product Amount</Text>
+          <Text style={styles.lineRight}>{formatINR(bill.productAmountPaise)}</Text>
+        </View>
+        <View style={styles.line}>
+          <Text style={styles.lineLeft}>{expenseLabel(bill.expenseTreatment)}</Text>
+          <Text
+            style={[
+              styles.lineRight,
+              bill.expenseTreatment === 'deduct' && { color: '#B45309' },
+            ]}
+          >
+            {expenseSigned(bill.totalExpensesPaise, bill.expenseTreatment)}
+          </Text>
+        </View>
+        {farmerCuttingPaise > 0 ? (
+          <>
+            <View style={styles.line}>
+              <Text style={styles.lineLeft}>Subtotal (Before Cutting)</Text>
+              <Text style={styles.lineRight}>{formatINR(subtotalBeforeCutting)}</Text>
+            </View>
+            <View style={styles.line}>
+              <Text style={[styles.lineLeft, { color: '#B45309', fontWeight: '700' }]}>
+                Less: Farmer Cutting
+              </Text>
+              <Text style={[styles.lineRight, { color: '#B45309' }]}>
                 −{formatINR(farmerCuttingPaise)}
               </Text>
             </View>
-          ) : null}
-
-          <View style={[styles.kvRow, styles.kvHighlight]}>
-            <Text style={styles.kvTotalKey}>Today&apos;s Bill Total</Text>
-            <Text style={styles.kvTotalVal}>{formatINR(todayAmt)}</Text>
-          </View>
-
-          <View style={[styles.kvRow, styles.kvBorder]}>
-            <Text style={styles.kvKey}>Previous Balance (O.B)</Text>
-            <Text style={styles.kvVal}>{formatINR(accountSummary.openingBalancePaise)}</Text>
-          </View>
-          <View style={[styles.kvRow, styles.kvBorder]}>
-            <Text style={styles.kvTotalKey}>Total Balance</Text>
-            <Text style={styles.kvTotalVal}>{formatINR(totalBalance)}</Text>
-          </View>
-          <View style={[styles.kvRow, styles.kvBorder]}>
-            <Text style={[styles.kvKey, { color: '#0D7C52' }]}>Amount Received</Text>
-            <Text style={[styles.kvVal, { color: '#0D7C52' }]}>
-              −{formatINR(accountSummary.paymentsReceivedPaise)}
-            </Text>
-          </View>
-          {accountSummary.interestAndAdjustmentsPaise !== 0 ? (
-            <>
-              <View style={[styles.kvRow, styles.kvBorder]}>
-                <Text style={styles.kvKey}>Remaining Balance</Text>
-                <Text style={styles.kvVal}>{formatINR(remainingBalance)}</Text>
-              </View>
-              <View style={[styles.kvRow, styles.kvBorder]}>
-                <Text style={[styles.kvKey, { color: '#B45309' }]}>Interest / Adjustments</Text>
-                <Text style={[styles.kvVal, { color: '#B45309' }]}>
-                  +{formatINR(accountSummary.interestAndAdjustmentsPaise)}
-                </Text>
-              </View>
-            </>
-          ) : null}
-
-          <View style={styles.closingBar}>
-            <Text style={styles.closingTxt}>CLOSING BALANCE</Text>
-            <Text style={styles.closingVal}>{formatINR(accountSummary.closingBalancePaise)}</Text>
-          </View>
+          </>
+        ) : null}
+        <View style={[styles.line, styles.highlightBand]}>
+          <Text style={styles.lineBold}>Today's Total Amount</Text>
+          <Text style={styles.lineBoldRight}>{formatINR(todayAmt)}</Text>
+        </View>
+        <View style={styles.line}>
+          <Text style={styles.lineLeft}>Previous Balance (O.B)</Text>
+          <Text style={styles.lineRight}>{formatINR(accountSummary.openingBalancePaise)}</Text>
+        </View>
+        <View style={styles.totalBand}>
+          <Text style={styles.subtotalTxt}>Total Balance</Text>
+          <Text style={styles.subtotalTxt}>{formatINR(totalBalance)}</Text>
+        </View>
+        <View style={styles.line}>
+          <Text style={[styles.lineLeft, { color: '#0E7C52', fontWeight: '700' }]}>
+            Amount Received Today
+          </Text>
+          <Text style={[styles.lineRight, { color: '#0E7C52' }]}>
+            −{formatINR(accountSummary.paymentsReceivedPaise)}
+          </Text>
+        </View>
+        <View style={[styles.line, styles.highlightBand]}>
+          <Text style={[styles.lineBold, { color: '#0A2540' }]}>Remaining Balance</Text>
+          <Text style={[styles.lineBoldRight, { color: '#0A2540' }]}>
+            {formatINR(remainingBalance)}
+          </Text>
+        </View>
+        <View style={styles.line}>
+          <Text style={[styles.lineLeft, { color: '#B45309', fontWeight: '700' }]}>
+            Additional Interest / Adj
+          </Text>
+          <Text style={[styles.lineRight, { color: '#B45309' }]}>
+            +{formatINR(accountSummary.interestAndAdjustmentsPaise)}
+          </Text>
+        </View>
+        <View style={styles.grandBar}>
+          <Text style={styles.grandTxt}>FINAL BALANCE (CARRY FORWARD)</Text>
+          <Text style={styles.grandVal}>{formatINR(accountSummary.closingBalancePaise)}</Text>
         </View>
 
         <Text style={styles.footer}>
-          {business.businessName} · Generated on {formatDisplayDate(new Date().toISOString())}
+          {business.businessName} · {new Date().toLocaleString('en-IN')}
         </Text>
       </View>
     </View>
   );
 });
 
+const SectionHeader: React.FC<{ title: string }> = ({ title }) => (
+  <View style={styles.secHdr}>
+    <View style={styles.secBar} />
+    <Text style={styles.secTxt}>{title}</Text>
+  </View>
+);
+
 const styles = StyleSheet.create({
   card: {
-    width: 440,
+    width: 420,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#CBD5E1',
   },
   header: {
-    backgroundColor: '#0B2A4A',
+    backgroundColor: '#0A2540',
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingTop: 10,
+    paddingBottom: 12,
+  },
+  topMeta: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 7,
+  },
+  metaTxt: {
+    color: '#E5C97B',
+    fontSize: 9.5,
+    fontWeight: '700',
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    justifyContent: 'center',
   },
-  logoBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: 'transparent',
+  logoCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     overflow: 'hidden',
+    backgroundColor: 'transparent',
+    marginRight: 10,
   },
   logoImg: {
     width: '100%',
@@ -280,194 +278,170 @@ const styles = StyleSheet.create({
   },
   brandName: {
     color: '#FFFFFF',
-    fontSize: 17,
+    fontSize: 19,
     fontWeight: '800',
-    letterSpacing: 0.4,
+    letterSpacing: 0.7,
   },
-  brandMeta: {
-    color: '#CBD5E1',
-    fontSize: 9.5,
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  billTag: {
-    backgroundColor: '#F7D469',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  billTagTxt: {
-    color: '#081F3A',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  infoGrid: {
-    flexDirection: 'row',
-    backgroundColor: '#F4F7FA',
-    borderBottomWidth: 1,
-    borderBottomColor: '#DCE4EE',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    gap: 10,
-  },
-  infoCell: {
-    flex: 1,
-  },
-  infoLabel: {
-    color: '#64748B',
+  brandSub: {
+    color: '#E5C97B',
     fontSize: 8.5,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
-  infoVal: {
-    color: '#0F1F2E',
-    fontSize: 11.5,
-    fontWeight: '800',
-    marginTop: 2,
-  },
-  body: {
-    padding: 14,
-  },
-  sectionTitle: {
-    color: '#0B2A4A',
-    fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 0.8,
-    marginBottom: 5,
-  },
-  table: {
-    borderWidth: 1,
-    borderColor: '#DCE4EE',
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  thRow: {
-    flexDirection: 'row',
-    backgroundColor: '#EBF1F6',
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: '#DCE4EE',
-  },
-  th: {
-    color: '#0B2A4A',
-    fontSize: 9.5,
-    fontWeight: '800',
-  },
-  tr: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderBottomWidth: 0.7,
-    borderBottomColor: '#E2E8F0',
-  },
-  trAlt: {
-    backgroundColor: '#FAFCFF',
-  },
-  td: {
-    color: '#1E293B',
-    fontSize: 10.5,
-    fontWeight: '600',
-  },
-  tdBold: {
-    color: '#0F1F2E',
-    fontSize: 10.8,
-    fontWeight: '800',
-  },
-  tdSub: {
-    color: '#64748B',
-    fontSize: 8.8,
     marginTop: 1,
   },
-  right: {
-    textAlign: 'right',
+  goldLine: {
+    height: 2.5,
+    backgroundColor: '#C59B3B',
   },
-  tfoot: {
+  body: {
+    paddingHorizontal: 14,
+    paddingTop: 8,
+    paddingBottom: 12,
+  },
+  secHdr: {
     flexDirection: 'row',
-    backgroundColor: '#F4F7FA',
-    paddingHorizontal: 8,
-    paddingVertical: 7,
-  },
-  tfootTxt: {
-    color: '#0B2A4A',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  box: {
-    borderWidth: 1,
-    borderColor: '#DCE4EE',
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  kvRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6.5,
+    backgroundColor: '#F1F5F9',
+    paddingVertical: 4.5,
+    paddingRight: 8,
+    marginTop: 8,
+    marginBottom: 3,
   },
-  kvBorder: {
-    borderTopWidth: 0.7,
-    borderTopColor: '#E2E8F0',
+  secBar: {
+    width: 3.5,
+    height: 12,
+    backgroundColor: '#0A2540',
+    marginRight: 7,
   },
-  kvHighlight: {
-    backgroundColor: '#EBF1F6',
-    borderTopWidth: 1,
-    borderTopColor: '#CBD5E1',
-  },
-  kvTotal: {
-    backgroundColor: '#F4F7FA',
-    borderTopWidth: 1,
-    borderTopColor: '#CBD5E1',
-  },
-  kvKey: {
-    color: '#334155',
-    fontSize: 10.8,
-    fontWeight: '600',
-  },
-  kvVal: {
-    color: '#0F1F2E',
-    fontSize: 11.2,
-    fontWeight: '700',
-  },
-  kvTotalKey: {
-    color: '#0B2A4A',
-    fontSize: 11.2,
-    fontWeight: '800',
-  },
-  kvTotalVal: {
-    color: '#0B2A4A',
-    fontSize: 11.8,
-    fontWeight: '800',
-  },
-  closingBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#0B2A4A',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  closingTxt: {
-    color: '#FFFFFF',
-    fontSize: 11,
+  secTxt: {
+    color: '#0A2540',
+    fontSize: 9.8,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
-  closingVal: {
-    color: '#F7D469',
-    fontSize: 14,
+  detailBox: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 0.8,
+    borderColor: '#CBD5E1',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    marginBottom: 2,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  detailBold: {
+    color: '#0A192F',
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
+  detailSub: {
+    color: '#1E293B',
+    fontSize: 10.5,
+    fontWeight: '700',
+    maxWidth: '52%',
+  },
+  line: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 4.5,
+    borderBottomWidth: 0.7,
+    borderBottomColor: '#E2E8F0',
+  },
+  lineAlt: {
+    backgroundColor: '#F8FAFC',
+  },
+  highlightBand: {
+    backgroundColor: '#F1F5F9',
+  },
+  itemTitle: {
+    fontWeight: '800',
+    color: '#0A192F',
+  },
+  lineLeft: {
+    flex: 1,
+    color: '#1E293B',
+    fontSize: 10.5,
+    fontWeight: '600',
+    paddingRight: 10,
+  },
+  lineRight: {
+    color: '#0A192F',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  lineBold: {
+    flex: 1,
+    color: '#0A192F',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  lineBoldRight: {
+    color: '#0A192F',
+    fontSize: 11.5,
     fontWeight: '800',
   },
   muted: {
     color: '#64748B',
     fontSize: 10,
   },
+  subtotal: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#EEF4FA',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderTopWidth: 1,
+    borderTopColor: '#94A3B8',
+    marginTop: 1,
+  },
+  totalBand: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#EEF4FA',
+    paddingHorizontal: 8,
+    paddingVertical: 5.5,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: '#94A3B8',
+  },
+  subtotalTxt: {
+    color: '#0A2540',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  grandBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#0A2540',
+    borderTopWidth: 1.5,
+    borderBottomWidth: 1.5,
+    borderColor: '#C59B3B',
+    paddingHorizontal: 9,
+    paddingVertical: 8.5,
+    marginTop: 3,
+  },
+  grandTxt: {
+    color: '#FFFFFF',
+    fontSize: 10.8,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+  },
+  grandVal: {
+    color: '#F5E2AC',
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
   footer: {
-    marginTop: 10,
+    marginTop: 8,
     textAlign: 'center',
-    fontSize: 8.8,
+    fontSize: 8.5,
     color: '#64748B',
   },
 });
