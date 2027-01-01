@@ -266,7 +266,11 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
             },
           ]}
         >
-          <Image source={APP_LOGO} style={styles.logoBannerImg} resizeMode="stretch" />
+          <Image
+            source={APP_LOGO}
+            style={[styles.logoBannerImg, { transform: [{ scaleX: 1.08 }] }]}
+            resizeMode="contain"
+          />
           {/* Flowing Ocean Water Overlay across the Logo */}
           <Animated.View
             pointerEvents="none"
@@ -567,11 +571,13 @@ const styles = StyleSheet.create({
   },
   logoBannerWrap: {
     flex: 1,
-    height: 84,
+    height: 94,
     borderRadius: 12,
     backgroundColor: 'transparent',
     overflow: 'hidden',
     position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   logoBannerImg: {
     width: '100%',
