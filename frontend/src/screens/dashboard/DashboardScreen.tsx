@@ -260,16 +260,9 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.primaryDark }]} edges={['top']}>
       {/* Full-Width Edge-to-Edge Top Header Banner */}
       <View style={[styles.topBar, { backgroundColor: '#051626' }]}>
-        <Animated.View
-          style={[
-            styles.logoBannerWrap,
-            {
-              transform: [{ scale: Animated.multiply(entranceLogo, logoBreath) }],
-            },
-          ]}
-        >
+        <View style={styles.logoBannerWrap}>
           <Image source={HEADER_BANNER} style={styles.logoBannerImg} resizeMode="cover" />
-        </Animated.View>
+        </View>
 
         {/* Flowing Ocean Water Shimmer Across Header */}
         <Animated.View
@@ -313,8 +306,8 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
           />
           <IconButton
             icon="logout"
-            iconColor="rgba(255,255,255,0.88)"
-            size={18}
+            iconColor="#FCA5A5"
+            size={19}
             style={styles.iconBtn}
             onPress={() => setLogoutDialogVisible(true)}
           />
@@ -588,13 +581,17 @@ const styles = StyleSheet.create({
   },
   headerActions: {
     position: 'absolute',
-    top: 6,
-    right: 6,
+    top: 8,
+    right: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(8, 31, 58, 0.55)',
-    borderRadius: 12,
-    paddingHorizontal: 2,
+    backgroundColor: 'rgba(5, 22, 38, 0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(247, 212, 105, 0.6)',
+    borderRadius: 14,
+    paddingHorizontal: 3,
+    paddingVertical: 1,
+    elevation: 5,
     zIndex: 3,
   },
   iconBtn: {
