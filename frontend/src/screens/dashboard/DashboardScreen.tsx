@@ -3,6 +3,7 @@ import { Animated, Easing, Image, Platform, Pressable, StyleSheet, View } from '
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Dialog, IconButton, Portal, SegmentedButtons, Snackbar, Text, TextInput } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { authApi } from '../../api/authApi';
@@ -111,6 +112,7 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
   const sheenAnim = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(0)).current;
   const entranceLogo = useRef(new Animated.Value(0.84)).current;
+  const headerWaveAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     const useNative = Platform.OS !== 'web';
@@ -120,6 +122,15 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
       tension: 120,
       useNativeDriver: useNative,
     }).start();
+
+    const headerWaveLoop = Animated.loop(
+      Animated.timing(headerWaveAnim, {
+        toValue: 1,
+        duration: 3600,
+        easing: Easing.linear,
+        useNativeDriver: useNative,
+      })
+    );
 
     const sheenLoop = Animated.loop(
       Animated.sequence([
@@ -156,16 +167,19 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
     );
     sheenLoop.start();
     pulseLoop.start();
+    headerWaveLoop.start();
     return () => {
       sheenLoop.stop();
       pulseLoop.stop();
+      headerWaveLoop.stop();
     };
-  }, [sheenAnim, pulseAnim, entranceLogo]);
+  }, [sheenAnim, pulseAnim, entranceLogo, headerWaveAnim]);
 
   const sheenTranslate = sheenAnim.interpolate({ inputRange: [0, 1], outputRange: [-180, 520] });
   const ctaPulse = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.016] });
   const ctaIconScale = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] });
-  const logoBreath = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.035] });
+  const logoBreath = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.02] });
+  const headerWaveX = headerWaveAnim.interpolate({ inputRange: [0, 1], outputRange: [0, -200] });
 
   useFocusEffect(
     useCallback(() => {
@@ -242,18 +256,35 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.primaryDark }]} edges={['top']}>
-      {/* Sleek Navy Header with Expanded Rectangular Logo Banner */}
+      {/* Sleek Navy Header with Stretched Logo & Flowing Water Overlay */}
       <View style={[styles.topBar, { backgroundColor: palette.primaryDark }]}>
         <Animated.View
           style={[
             styles.logoBannerWrap,
             {
-              borderColor: palette.goldLight,
               transform: [{ scale: Animated.multiply(entranceLogo, logoBreath) }],
             },
           ]}
         >
-          <Image source={APP_LOGO} style={styles.logoBannerImg} resizeMode="contain" />
+          <Image source={APP_LOGO} style={styles.logoBannerImg} resizeMode="stretch" />
+          {/* Flowing Ocean Water Overlay across the Logo */}
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.headerWaterOverlay, { transform: [{ translateX: headerWaveX }] }]}
+          >
+            <Svg width={800} height={42} viewBox="0 0 800 42">
+              <Defs>
+                <LinearGradient id="hdrWaveGrad" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor="#38BDF8" stopOpacity="0.28" />
+                  <Stop offset="1" stopColor="#0E74B8" stopOpacity="0.10" />
+                </LinearGradient>
+              </Defs>
+              <Path
+                d="M0,18 C50,6 150,30 200,18 C250,6 350,30 400,18 C450,6 550,30 600,18 C650,6 750,30 800,18 L800,42 L0,42 Z"
+                fill="url(#hdrWaveGrad)"
+              />
+            </Svg>
+          </Animated.View>
         </Animated.View>
 
         <View style={styles.headerActions}>
@@ -536,19 +567,21 @@ const styles = StyleSheet.create({
   },
   logoBannerWrap: {
     flex: 1,
-    height: 76,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    backgroundColor: '#FFFFFF',
+    height: 84,
+    borderRadius: 12,
+    backgroundColor: 'transparent',
     overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 3,
-    paddingHorizontal: 10,
+    position: 'relative',
   },
   logoBannerImg: {
     width: '100%',
     height: '100%',
+  },
+  headerWaterOverlay: {
+    position: 'absolute',
+    left: 0,
+    bottom: 0,
+    zIndex: 2,
   },
   headerActions: {
     flexDirection: 'row',
