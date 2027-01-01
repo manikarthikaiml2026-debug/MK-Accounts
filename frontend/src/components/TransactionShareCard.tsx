@@ -268,10 +268,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   logoBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'transparent',
     overflow: 'hidden',
   },
   logoImg: {
