@@ -165,6 +165,7 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
   const sheenTranslate = sheenAnim.interpolate({ inputRange: [0, 1], outputRange: [-180, 520] });
   const ctaPulse = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.016] });
   const ctaIconScale = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] });
+  const logoBreath = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.035] });
 
   useFocusEffect(
     useCallback(() => {
@@ -241,13 +242,23 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.primaryDark }]} edges={['top']}>
-      {/* Sleek Single-Row Header */}
+      {/* Sleek Navy Header with Prominent Medallion Logo */}
       <View style={[styles.topBar, { backgroundColor: palette.primaryDark }]}>
         <View style={styles.brandRow}>
-          <Animated.View style={[styles.logoFrame, { transform: [{ scale: entranceLogo }] }]}>
-            <Image source={APP_LOGO} style={styles.logoImg} resizeMode="cover" />
+          <Animated.View
+            style={[
+              styles.logoMedallion,
+              {
+                borderColor: palette.goldLight,
+                transform: [{ scale: Animated.multiply(entranceLogo, logoBreath) }],
+              },
+            ]}
+          >
+            <View style={styles.logoFrame}>
+              <Image source={APP_LOGO} style={styles.logoImg} resizeMode="contain" />
+            </View>
           </Animated.View>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, justifyContent: 'center' }}>
             <Text style={styles.brandTitle} numberOfLines={1}>
               {appName}
             </Text>
@@ -531,40 +542,51 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 12,
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-    paddingRight: 8,
+    paddingRight: 6,
+  },
+  logoMedallion: {
+    width: 74,
+    height: 74,
+    borderRadius: 37,
+    borderWidth: 1.5,
+    padding: 2,
+    marginRight: 12,
+    backgroundColor: 'rgba(247, 212, 105, 0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   logoFrame: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     backgroundColor: 'transparent',
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 11,
   },
   logoImg: { width: '100%', height: '100%' },
   brandTitle: {
     color: '#FFFFFF',
-    fontSize: 19,
+    fontSize: 20,
     fontFamily: FONT.display,
     letterSpacing: 0.2,
   },
   brandWelcome: {
     fontSize: 12.5,
     fontFamily: FONT.medium,
-    marginTop: 1,
+    marginTop: 3,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
   },
   iconBtn: {
     margin: 0,
