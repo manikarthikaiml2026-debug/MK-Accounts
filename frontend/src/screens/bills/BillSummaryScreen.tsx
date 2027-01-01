@@ -551,6 +551,27 @@ export const BillSummaryScreen: React.FC<Props> = ({ route, navigation }) => {
             Share Tuple Only (Particulars)
           </Button>
 
+          <View style={[styles.rowBetween, { marginTop: 10 }]}>
+            <Button
+              mode="contained-tonal"
+              icon="file-pdf-box"
+              disabled={busy}
+              onPress={() => void handlePdfAction('share')}
+              style={{ width: '48.5%', borderRadius: 12 }}
+            >
+              Share PDF
+            </Button>
+            <Button
+              mode="outlined"
+              icon="download"
+              disabled={busy}
+              onPress={() => void handlePdfAction('download')}
+              style={{ width: '48.5%', borderRadius: 12 }}
+            >
+              Download PDF
+            </Button>
+          </View>
+
           <View style={[styles.rowBetween, { marginTop: 8 }]}>
             <Button
               mode="text"
