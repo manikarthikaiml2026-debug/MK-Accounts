@@ -3,11 +3,12 @@ import type { ExpoConfig } from 'expo/config';
 /**
  * Configurable app name & branding for APARNA SEA FOODS.
  */
+const LAUNCHER_NAME = 'Aparna Foods';
 const APP_NAME = process.env.EXPO_PUBLIC_APP_NAME || 'APARNA SEA FOODS';
 const APP_SLUG = 'aparna-sea-foods';
 
 const config: ExpoConfig = {
-  name: APP_NAME,
+  name: LAUNCHER_NAME,
   slug: APP_SLUG,
   version: '1.0.0',
   platforms: ['ios', 'android', 'web'],
