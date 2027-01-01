@@ -179,7 +179,7 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
   const ctaPulse = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.016] });
   const ctaIconScale = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] });
   const logoBreath = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.02] });
-  const headerWaveX = headerWaveAnim.interpolate({ inputRange: [0, 1], outputRange: [0, -200] });
+  const headerWaveX = headerWaveAnim.interpolate({ inputRange: [0, 1], outputRange: [0, -225] });
 
   useFocusEffect(
     useCallback(() => {
@@ -256,8 +256,28 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.primaryDark }]} edges={['top']}>
-      {/* Sleek Navy Header with Stretched Logo & Flowing Water Overlay */}
+      {/* Full-Width Edge-to-Edge Top Ribbon Banner */}
       <View style={[styles.topBar, { backgroundColor: palette.primaryDark }]}>
+        {/* Flowing Ocean Water Waves Across Full Top Ribbon */}
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.headerWaterOverlay, { transform: [{ translateX: headerWaveX }] }]}
+        >
+          <Svg width={900} height={54} viewBox="0 0 900 54">
+            <Defs>
+              <LinearGradient id="hdrWaveGrad" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor="#38BDF8" stopOpacity="0.30" />
+                <Stop offset="1" stopColor="#0E74B8" stopOpacity="0.08" />
+              </LinearGradient>
+            </Defs>
+            <Path
+              d="M0,22 C56,8 168,36 225,22 C281,8 393,36 450,22 C506,8 618,36 675,22 C731,8 843,36 900,22 L900,54 L0,54 Z"
+              fill="url(#hdrWaveGrad)"
+            />
+          </Svg>
+        </Animated.View>
+
+        {/* Centered Large Un-Distorted Logo */}
         <Animated.View
           style={[
             styles.logoBannerWrap,
@@ -266,37 +286,16 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
             },
           ]}
         >
-          <Image
-            source={APP_LOGO}
-            style={[styles.logoBannerImg, { transform: [{ scaleX: 1.08 }] }]}
-            resizeMode="contain"
-          />
-          {/* Flowing Ocean Water Overlay across the Logo */}
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.headerWaterOverlay, { transform: [{ translateX: headerWaveX }] }]}
-          >
-            <Svg width={800} height={42} viewBox="0 0 800 42">
-              <Defs>
-                <LinearGradient id="hdrWaveGrad" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor="#38BDF8" stopOpacity="0.28" />
-                  <Stop offset="1" stopColor="#0E74B8" stopOpacity="0.10" />
-                </LinearGradient>
-              </Defs>
-              <Path
-                d="M0,18 C50,6 150,30 200,18 C250,6 350,30 400,18 C450,6 550,30 600,18 C650,6 750,30 800,18 L800,42 L0,42 Z"
-                fill="url(#hdrWaveGrad)"
-              />
-            </Svg>
-          </Animated.View>
+          <Image source={APP_LOGO} style={styles.logoBannerImg} resizeMode="contain" />
         </Animated.View>
 
+        {/* Floating Action Icons in Top-Right Corner */}
         <View style={styles.headerActions}>
           {isAdmin ? (
             <IconButton
               icon="account-plus-outline"
               iconColor={palette.goldLight}
-              size={20}
+              size={19}
               style={styles.iconBtn}
               onPress={() => {
                 setNewUserError('');
@@ -307,19 +306,20 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
           <IconButton
             icon={isDark ? 'weather-sunny' : 'weather-night'}
             iconColor="#FFFFFF"
-            size={20}
+            size={19}
             style={styles.iconBtn}
             onPress={() => void toggleTheme()}
           />
           <IconButton
             icon="logout"
-            iconColor="rgba(255,255,255,0.85)"
-            size={19}
+            iconColor="rgba(255,255,255,0.88)"
+            size={18}
             style={styles.iconBtn}
             onPress={() => setLogoutDialogVisible(true)}
           />
         </View>
       </View>
+      <View style={{ height: 2, backgroundColor: palette.gold }} />
 
       <View style={[styles.body, { backgroundColor: palette.background }]}>
         <View style={styles.fullScreenContent}>
@@ -562,22 +562,20 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    gap: 8,
-  },
-  logoBannerWrap: {
-    flex: 1,
-    height: 94,
-    borderRadius: 12,
-    backgroundColor: 'transparent',
-    overflow: 'hidden',
-    position: 'relative',
+    width: '100%',
+    height: 112,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  logoBannerWrap: {
+    width: 100,
+    height: 100,
+    backgroundColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
   },
   logoBannerImg: {
     width: '100%',
@@ -587,11 +585,18 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     bottom: 0,
-    zIndex: 2,
+    zIndex: 1,
   },
   headerActions: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: 'rgba(8, 31, 58, 0.55)',
+    borderRadius: 12,
+    paddingHorizontal: 2,
+    zIndex: 3,
   },
   iconBtn: {
     margin: 0,
