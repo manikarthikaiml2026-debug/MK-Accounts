@@ -9,10 +9,12 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { authApi } from '../../api/authApi';
 import { getApiErrorMessage } from '../../api/client';
 import { customersApi } from '../../api/customersApi';
-import { APP_LOGO } from '../../components/AnimatedLoader';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { FadeSlideIn } from '../../components/FadeSlideIn';
 import { OceanRibbon } from '../../components/OceanRibbon';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const HEADER_BANNER = require('../../../assets/header-banner.jpg');
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -256,28 +258,8 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.primaryDark }]} edges={['top']}>
-      {/* Full-Width Edge-to-Edge Top Ribbon Banner */}
-      <View style={[styles.topBar, { backgroundColor: palette.primaryDark }]}>
-        {/* Flowing Ocean Water Waves Across Full Top Ribbon */}
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.headerWaterOverlay, { transform: [{ translateX: headerWaveX }] }]}
-        >
-          <Svg width={900} height={54} viewBox="0 0 900 54">
-            <Defs>
-              <LinearGradient id="hdrWaveGrad" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#38BDF8" stopOpacity="0.30" />
-                <Stop offset="1" stopColor="#0E74B8" stopOpacity="0.08" />
-              </LinearGradient>
-            </Defs>
-            <Path
-              d="M0,22 C56,8 168,36 225,22 C281,8 393,36 450,22 C506,8 618,36 675,22 C731,8 843,36 900,22 L900,54 L0,54 Z"
-              fill="url(#hdrWaveGrad)"
-            />
-          </Svg>
-        </Animated.View>
-
-        {/* Entire Logo Stretched Across Full Top Ribbon */}
+      {/* Full-Width Edge-to-Edge Top Header Banner */}
+      <View style={[styles.topBar, { backgroundColor: '#051626' }]}>
         <Animated.View
           style={[
             styles.logoBannerWrap,
@@ -286,7 +268,26 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
             },
           ]}
         >
-          <Image source={APP_LOGO} style={styles.logoBannerImg} resizeMode="stretch" />
+          <Image source={HEADER_BANNER} style={styles.logoBannerImg} resizeMode="cover" />
+        </Animated.View>
+
+        {/* Flowing Ocean Water Shimmer Across Header */}
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.headerWaterOverlay, { transform: [{ translateX: headerWaveX }] }]}
+        >
+          <Svg width={900} height={46} viewBox="0 0 900 46">
+            <Defs>
+              <LinearGradient id="hdrWaveGrad" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor="#38BDF8" stopOpacity="0.22" />
+                <Stop offset="1" stopColor="#0E74B8" stopOpacity="0.05" />
+              </LinearGradient>
+            </Defs>
+            <Path
+              d="M0,20 C56,8 168,32 225,20 C281,8 393,32 450,20 C506,8 618,32 675,20 C731,8 843,32 900,20 L900,46 L0,46 Z"
+              fill="url(#hdrWaveGrad)"
+            />
+          </Svg>
         </Animated.View>
 
         {/* Floating Action Icons in Top-Right Corner */}
