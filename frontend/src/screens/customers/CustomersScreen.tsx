@@ -4,6 +4,7 @@ import {
   Button,
   Dialog,
   FAB,
+  IconButton,
   Portal,
   Searchbar,
   Snackbar,
@@ -15,6 +16,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { customersApi } from '../../api/customersApi';
 import { getApiErrorMessage } from '../../api/client';
 import { AnimatedLoader } from '../../components/AnimatedLoader';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { FadeSlideIn } from '../../components/FadeSlideIn';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -52,6 +54,26 @@ export const CustomersScreen: React.FC<Props> = ({ navigation }) => {
   const [address, setAddress] = useState('');
   const [openingBalance, setOpeningBalance] = useState('');
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<CustomerRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteCustomer = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setErrorMsg('');
+    try {
+      await customersApi.remove(deleteTarget._id);
+      const next = customers.filter((c) => c._id !== deleteTarget._id);
+      setCustomers(next);
+      await customerCache.set(next);
+      setSnackMsg(`Deleted ${deleteTarget.name} and all linked records.`);
+      setDeleteTarget(null);
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err));
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const load = useCallback(async (q = '', isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -189,6 +211,13 @@ export const CustomersScreen: React.FC<Props> = ({ navigation }) => {
                   {formatINR(c.currentBalancePaise)}
                 </Text>
               </View>
+              <IconButton
+                icon="delete-outline"
+                iconColor={palette.danger}
+                size={20}
+                style={{ margin: 0, marginLeft: 4 }}
+                onPress={() => setDeleteTarget(c)}
+              />
               </Pressable>
             </FadeSlideIn>
           );
@@ -226,7 +255,19 @@ export const CustomersScreen: React.FC<Props> = ({ navigation }) => {
       />
 
       <Portal>
-        <Dialog visible={dialogVisible} onDismiss={() => setDialogVisible(false)}>
+        <Dialog
+          visible={dialogVisible}
+          onDismiss={() => setDialogVisible(false)}
+          style={{
+            borderRadius: 16,
+            backgroundColor: palette.surface,
+            borderWidth: 1,
+            borderColor: palette.cardBorder,
+            maxWidth: 420,
+            width: '90%',
+            alignSelf: 'center',
+          }}
+        >
           <Dialog.Title>New Customer</Dialog.Title>
           <Dialog.Content>
             <TextInput
@@ -268,6 +309,21 @@ export const CustomersScreen: React.FC<Props> = ({ navigation }) => {
           </Dialog.Actions>
         </Dialog>
       </Portal>
+
+      <ConfirmDialog
+        visible={!!deleteTarget}
+        title={`Delete ${deleteTarget?.name ?? 'Customer'}?`}
+        message={
+          deleteTarget
+            ? `This will permanently delete "${deleteTarget.name}" and all their bills, payments, and ledger history from the database.`
+            : ''
+        }
+        confirmLabel={deleting ? 'Deleting...' : 'Delete Customer'}
+        destructive
+        requireConfirmationText="DELETE"
+        onCancel={() => !deleting && setDeleteTarget(null)}
+        onConfirm={() => void handleDeleteCustomer()}
+      />
 
       <Snackbar visible={!!snackMsg} onDismiss={() => setSnackMsg('')} duration={2500}>
         {snackMsg}

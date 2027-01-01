@@ -1,10 +1,10 @@
 import { Response, NextFunction } from 'express';
 import { Types } from 'mongoose';
-import { AccountLedger, Bill, Customer, Payment } from '../models';
+import { AccountLedger, Bill, BillItem, Calculation, Customer, Expense, Payment } from '../models';
 import type { AuthRequest } from '../middleware/auth';
 import { AppError } from '../utils/appError';
 import { logAudit } from '../services/auditService';
-import { rebuildCustomerLedger } from '../services/ledgerService';
+import { rebuildCustomerLedger, runWithOptionalTransaction } from '../services/ledgerService';
 
 /**
  * GET /api/customers?search=&includeInactive=false
@@ -372,6 +372,52 @@ export async function addLedgerAdjustment(
         currentBalancePaise: newBalance,
       },
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * DELETE /api/customers/:id
+ * Permanently deletes a customer and all their linked bills, calculations, expenses, payments & ledger records.
+ */
+export async function deleteCustomer(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const customer = await Customer.findById(req.params.id);
+    if (!customer) throw new AppError('Customer not found.', 404, 'CUSTOMER_NOT_FOUND');
+
+    const beforeSnapshot = {
+      name: customer.name,
+      phone: customer.phone,
+      currentBalancePaise: customer.currentBalancePaise,
+    };
+
+    await runWithOptionalTransaction(async (session) => {
+      const bills = await Bill.find({ customerId: customer._id }, { _id: 1 }).session(session ?? null);
+      const billIds = bills.map((b) => b._id);
+
+      await Promise.all([
+        billIds.length > 0 ? BillItem.deleteMany({ billId: { $in: billIds } }).session(session ?? null) : Promise.resolve(),
+        billIds.length > 0 ? Calculation.deleteMany({ billId: { $in: billIds } }).session(session ?? null) : Promise.resolve(),
+        billIds.length > 0 ? Expense.deleteMany({ billId: { $in: billIds } }).session(session ?? null) : Promise.resolve(),
+        AccountLedger.deleteMany({ customerId: customer._id }).session(session ?? null),
+        Payment.deleteMany({ customerId: customer._id }).session(session ?? null),
+        Bill.deleteMany({ customerId: customer._id }).session(session ?? null),
+        Customer.deleteOne({ _id: customer._id }).session(session ?? null),
+      ]);
+    });
+
+    await logAudit({
+      entityType: 'Customer',
+      entityId: customer._id.toString(),
+      action: 'delete',
+      actor: req.user,
+      reason: `Deleted customer "${customer.name}" and all linked records`,
+      beforeSnapshot,
+      ipAddress: req.ip,
+    });
+
+    res.json({ success: true, data: { deleted: true, name: customer.name } });
   } catch (err) {
     next(err);
   }

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   addLedgerAdjustment,
   createCustomer,
+  deleteCustomer,
   getCustomerById,
   getCustomerLedger,
   listCustomers,
@@ -44,6 +45,7 @@ router.get('/', listCustomers);
 router.post('/', validate(createCustomerSchema), createCustomer);
 router.get('/:id', getCustomerById);
 router.put('/:id', updateCustomer);
+router.delete('/:id', deleteCustomer);
 router.get('/:id/ledger', getCustomerLedger);
 router.post('/:id/ledger/adjustment', validate(adjustmentSchema), addLedgerAdjustment);
 

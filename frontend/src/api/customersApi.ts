@@ -60,6 +60,10 @@ export const customersApi = {
     );
     return res.data.data;
   },
+
+  async remove(id: string): Promise<void> {
+    await apiClient.delete(`/customers/${id}`);
+  },
 };
 
 export const paymentsApi = {
