@@ -277,7 +277,7 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
           </Svg>
         </Animated.View>
 
-        {/* Centered Large Un-Distorted Logo */}
+        {/* Entire Logo Stretched Across Full Top Ribbon */}
         <Animated.View
           style={[
             styles.logoBannerWrap,
@@ -286,7 +286,7 @@ export const DashboardScreen: React.FC<Props> = ({ navigation }) => {
             },
           ]}
         >
-          <Image source={APP_LOGO} style={styles.logoBannerImg} resizeMode="contain" />
+          <Image source={APP_LOGO} style={styles.logoBannerImg} resizeMode="stretch" />
         </Animated.View>
 
         {/* Floating Action Icons in Top-Right Corner */}
@@ -570,12 +570,10 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   logoBannerWrap: {
-    width: 100,
-    height: 100,
+    width: '100%',
+    height: '100%',
     backgroundColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 2,
+    zIndex: 1,
   },
   logoBannerImg: {
     width: '100%',
@@ -585,7 +583,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     bottom: 0,
-    zIndex: 1,
+    zIndex: 2,
   },
   headerActions: {
     position: 'absolute',
